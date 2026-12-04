@@ -127,7 +127,7 @@ describe('uploadFile', () => {
       )
     })
 
-    test('should default to dv-state=temp tagging when upload destination omits tagging', async () => {
+    test('should default to dv-state=temp tagging when upload destination omits tagging and the URL is signed for it', async () => {
       const filesRepositoryStub: IFilesRepository = {} as IFilesRepository
       const testDestination: FileUploadDestination = createSingleFileUploadDestinationModel()
       filesRepositoryStub.getFileUploadDestination = jest.fn().mockResolvedValue(testDestination)
@@ -147,6 +147,41 @@ describe('uploadFile', () => {
         expect.objectContaining({
           headers: expect.objectContaining({
             'x-amz-tagging': 'dv-state=temp'
+          })
+        })
+      )
+    })
+
+    test('should omit the S3 tagging header when upload destination omits tagging and the URL is not signed for it', async () => {
+      const filesRepositoryStub: IFilesRepository = {} as IFilesRepository
+      const singleFileDestination = createSingleFileUploadDestinationModel()
+      const testDestination: FileUploadDestination = {
+        ...singleFileDestination,
+        urls: [
+          singleFileDestination.urls[0].replace(
+            'X-Amz-SignedHeaders=host%3Bx-amz-tagging',
+            'X-Amz-SignedHeaders=host'
+          )
+        ]
+      }
+      filesRepositoryStub.getFileUploadDestination = jest.fn().mockResolvedValue(testDestination)
+
+      const axiosPutSpy = jest.spyOn(axios, 'put').mockResolvedValue(undefined)
+
+      const sut = new DirectUploadClient(filesRepositoryStub)
+
+      const progressMock = jest.fn()
+      const abortController = new AbortController()
+
+      await sut.uploadFile(1, testFile, progressMock, abortController)
+
+      expect(testDestination.urls[0]).toContain('X-Amz-SignedHeaders=host&')
+      expect(axiosPutSpy).toHaveBeenCalledWith(
+        testDestination.urls[0],
+        expect.anything(),
+        expect.objectContaining({
+          headers: expect.not.objectContaining({
+            'x-amz-tagging': expect.anything()
           })
         })
       )

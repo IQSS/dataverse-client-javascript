@@ -69,7 +69,9 @@ export class DirectUploadClient implements IDirectUploadClient {
       const headers: Record<string, string> = {
         'Content-Type': 'application/octet-stream'
       }
-      const tag = destination.tagging ?? 'dv-state=temp'
+      const tag =
+        destination.tagging ??
+        (destination.urls[0].includes('x-amz-tagging') ? 'dv-state=temp' : '')
       if (tag !== '') {
         headers['x-amz-tagging'] = tag
       }
