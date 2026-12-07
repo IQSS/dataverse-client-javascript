@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { File, Blob } from '@web-std/file'
+import { File } from '@web-std/file'
 import { FeaturedItem, FeaturedItemType } from '../../../src/collections/domain/models/FeaturedItem'
 import { ROOT_COLLECTION_ID } from '../../../src/collections/domain/models/Collection'
 import { TestConstants } from '../TestConstants'
@@ -184,18 +184,17 @@ export const createCollectionFeaturedItemsDTO = (): FeaturedItemsDTO => {
   ]
 }
 
-export function createImageFile(fileName = 'test-image.png'): File {
-  // Binary data for a 1x1 black pixel PNG image
-  const imageData = Uint8Array.from([
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
-    0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x60, 0x60, 0xf8,
-    0x0f, 0x00, 0x01, 0x04, 0x01, 0x00, 0x5f, 0xe5, 0xc3, 0x4b, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
-    0x4e, 0x44, 0xae, 0x42, 0x60, 0x82
-  ])
+const featuredItemImageData = {
+  black:
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
+  white:
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII='
+}
 
-  const blob = new Blob([imageData], { type: 'image/png' })
-  const imageFile = new File([blob], fileName, { type: 'image/png' })
-
-  return imageFile
+export function createImageFile(
+  fileName = 'test-image.png',
+  pixel: 'black' | 'white' = 'black'
+): File {
+  const imageData = Buffer.from(featuredItemImageData[pixel], 'base64')
+  return new File([imageData], fileName, { type: 'image/png' })
 }
