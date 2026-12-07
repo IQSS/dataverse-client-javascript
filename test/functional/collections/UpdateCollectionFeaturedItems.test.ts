@@ -1,3 +1,4 @@
+import axios from 'axios'
 import {
   ApiConfig,
   FeaturedItemsDTO,
@@ -169,7 +170,7 @@ describe('execute', () => {
       normalizeHtml(CONTENT_FIELD_WITH_ALL_TAGS)
     )
     expect(thirdItemResponse.displayOrder).toBe(newFeaturedItems[2].displayOrder)
-    expect(thirdItemResponse.imageFileName).toEqual('featured-item-test-image-3.png')
+    expect(thirdItemResponse.imageFileName).toBe(`featured-item-${thirdItemResponse.id}.png`)
     expect(thirdItemResponse.imageFileUrl).toContain(
       `/api/access/dataverseFeaturedItemImage/${updatedFeaturedItemsResponse[2].id}`
     )
@@ -260,6 +261,19 @@ describe('execute', () => {
 
   describe('keepFile behaviour', () => {
     let testFeaturedItemId: number
+    let originalImage: Buffer
+
+    async function fetchFeaturedItemImage(itemId: number): Promise<Buffer> {
+      const { data, status } = await axios.get<Buffer>(
+        `${TestConstants.TEST_API_URL}/access/dataverseFeaturedItemImage/${itemId}`,
+        {
+          headers: { 'X-Dataverse-Key': process.env.TEST_API_KEY },
+          responseType: 'arraybuffer'
+        }
+      )
+      expect(status).toBe(200)
+      return data
+    }
 
     const testFeaturedItemContent = '<p class="rte-paragraph">Test content</p>'
     const testFeaturedItemFilename = 'featured-item-test-image.png'
@@ -277,6 +291,7 @@ describe('execute', () => {
         )
 
         testFeaturedItemId = featuredItemCreated.id
+        originalImage = await fetchFeaturedItemImage(testFeaturedItemId)
       } catch (error) {
         throw new Error(`Error while creating collection featured item in ${testCollectionAlias}`)
       }
@@ -316,7 +331,8 @@ describe('execute', () => {
       expect(updatedFeaturedItem.content).toBe((newFeaturedItems[0] as CustomFeaturedItem).content)
       expect(updatedFeaturedItem.displayOrder).toBe(newFeaturedItems[0].displayOrder)
       // Should keep the existing file even if a file was not provided because keepFile is true
-      expect(updatedFeaturedItem.imageFileName).toEqual(testFeaturedItemFilename)
+      expect(updatedFeaturedItem.imageFileName).toBe(`featured-item-${testFeaturedItemId}.png`)
+      expect(await fetchFeaturedItemImage(testFeaturedItemId)).toEqual(originalImage)
       expect(updatedFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${updatedFeaturedItem.id}`
       )
@@ -356,7 +372,7 @@ describe('execute', () => {
           type: FeaturedItemType.CUSTOM,
           content: '<p class="rte-paragraph">Test content Updated</p>',
           displayOrder: 0,
-          file: createImageFile('featured-item-test-image-updated.png'),
+          file: createImageFile('featured-item-test-image-updated.png', 'white'),
           keepFile: false
         }
       ]
@@ -372,7 +388,8 @@ describe('execute', () => {
 
       expect(updatedFeaturedItem.content).toBe((newFeaturedItems[0] as CustomFeaturedItem).content)
       expect(updatedFeaturedItem.displayOrder).toBe(newFeaturedItems[0].displayOrder)
-      expect(updatedFeaturedItem.imageFileName).toEqual('featured-item-test-image-updated.png')
+      expect(updatedFeaturedItem.imageFileName).toBe(`featured-item-${testFeaturedItemId}.png`)
+      expect(await fetchFeaturedItemImage(testFeaturedItemId)).not.toEqual(originalImage)
       expect(updatedFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${updatedFeaturedItem.id}`
       )
@@ -385,7 +402,7 @@ describe('execute', () => {
           type: FeaturedItemType.CUSTOM,
           content: '<p class="rte-paragraph">Test content Updated</p>',
           displayOrder: 0,
-          file: createImageFile('featured-item-test-image-updated.png'),
+          file: createImageFile('featured-item-test-image-updated.png', 'white'),
           keepFile: true
         }
       ]
@@ -401,8 +418,8 @@ describe('execute', () => {
 
       expect(testFeaturedItem.content).toBe((newFeaturedItems[0] as CustomFeaturedItem).content)
       expect(testFeaturedItem.displayOrder).toBe(newFeaturedItems[0].displayOrder)
-      // Should keep the existing file even if a file was provided because keepFile is true
-      expect(testFeaturedItem.imageFileName).toEqual(testFeaturedItemFilename)
+      expect(testFeaturedItem.imageFileName).toBe(`featured-item-${testFeaturedItemId}.png`)
+      expect(await fetchFeaturedItemImage(testFeaturedItemId)).toEqual(originalImage)
       expect(testFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${updatedFeaturedItemsResponse[0].id}`
       )

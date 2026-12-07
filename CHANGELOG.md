@@ -14,6 +14,13 @@ This changelog follows the principles of [Keep a Changelog](https://keepachangel
 
 ### Removed
 
+## [v2.4.0] -- 2026-12-07
+
+### Added
+
+- Datasets: Added `returnDatasetToAuthor` to return drafts in review with a reason, supporting numeric and persistent identifiers and configured authentication.
+- Datasets: Added public use cases for allowed curation labels, current status, status history, setting/removing labels, and submitting drafts for review, with numeric and persistent identifier support.
+
 ## [v2.3.0] -- 2026-10-08
 
 ### Added
@@ -77,7 +84,7 @@ This changelog follows the principles of [Keep a Changelog](https://keepachangel
 
 - Removed date fields validations in create and update dataset use cases, since validation is already handled in the backend and SPA frontend (other clients should perform client side validation also). This avoids duplicated logic and keeps the package focused on its core responsibility.
 
-[Unreleased]: https://github.com/IQSS/dataverse-client-javascript/compare/v2.2.0...develop
+[Unreleased]: https://github.com/IQSS/dataverse-client-javascript/compare/v2.4.0...develop
 
 ---
 
