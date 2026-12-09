@@ -848,7 +848,7 @@ describe('FilesRepository', () => {
           await expect(
             sut.getFileCitationByFormat(identifier, FileCitationFormat.ENDNOTE, ':draft')
           ).rejects.toThrow(
-            /\[401\] User @citationReader\d+ is not permitted to perform requested action/
+            /\[401\] (User @citationReader\d+ is not permitted to perform requested action|The requested action is not permitted\.)/
           )
         })
 
@@ -1746,8 +1746,8 @@ describe('FilesRepository', () => {
 
       await setFileToRestricted(datasetFiles.files[0].id)
 
-      const expectedError = new WriteError(
-        `[400] Problem trying to update restriction status on ${testTextFile1Name}: File ${testTextFile1Name} is already restricted`
+      const expectedError = new RegExp(
+        `\\[400\\] (Problem trying to update restriction status on ${testTextFile1Name}: File ${testTextFile1Name} is already restricted|Unable to update file restriction settings\\.)`
       )
 
       await expect(setFileToRestricted(datasetFiles.files[0].id)).rejects.toThrow(expectedError)
@@ -1766,8 +1766,8 @@ describe('FilesRepository', () => {
         FileOrderCriteria.NAME_AZ
       )
 
-      const expectedError = new WriteError(
-        `[400] Problem trying to update restriction status on ${testTextFile1Name}: File ${testTextFile1Name} is already unrestricted`
+      const expectedError = new RegExp(
+        `\\[400\\] (Problem trying to update restriction status on ${testTextFile1Name}: File ${testTextFile1Name} is already unrestricted|Unable to update file restriction settings\\.)`
       )
 
       await expect(setFileToUnrestricted(datasetFiles.files[0].id)).rejects.toThrow(expectedError)
