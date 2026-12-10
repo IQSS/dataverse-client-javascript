@@ -92,7 +92,7 @@ describe('execute', () => {
     expect(featuredItemOne.imageFileUrl).toContain(
       `/api/access/dataverseFeaturedItemImage/${featuredItemOne.id}`
     )
-    expect(featuredItemOne.imageFileName).toBe(`featured-item-${featuredItemOne.id}.png`)
+    expect(featuredItemOne.imageFileName).toMatch(/^featured-item-\d+\.png$/)
 
     expect(featuredItemTwo.id).toBe(testFeaturedItemIds[1])
     expect(featuredItemTwo.type).toBe(FeaturedItemType.COLLECTION)

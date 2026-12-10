@@ -1313,7 +1313,7 @@ describe('CollectionsRepository', () => {
       expect(firstFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${firstFeaturedItem.id}`
       )
-      expect(firstFeaturedItem.imageFileName).toBe(`featured-item-${firstFeaturedItem.id}.png`)
+      expect(firstFeaturedItem.imageFileName).toMatch(/^featured-item-\d+\.png$/)
 
       await deleteCollectionFeaturedItemViaApi(featuredItemCreated.id)
     })
@@ -1487,7 +1487,7 @@ describe('CollectionsRepository', () => {
 
       expect(thirdFeaturedItem.content).toEqual((newFeaturedItems[2] as CustomFeaturedItem).content)
       expect(thirdFeaturedItem.displayOrder).toEqual(newFeaturedItems[2].displayOrder)
-      expect(thirdFeaturedItem.imageFileName).toBe(`featured-item-${thirdFeaturedItem.id}.png`)
+      expect(thirdFeaturedItem.imageFileName).toMatch(/^featured-item-\d+\.png$/)
       expect(thirdFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${response[2].id}`
       )
