@@ -332,6 +332,7 @@ describe('execute', () => {
       expect(updatedFeaturedItem.displayOrder).toBe(newFeaturedItems[0].displayOrder)
       // Should keep the existing file even if a file was not provided because keepFile is true
       expect(updatedFeaturedItem.imageFileName).toMatch(/^featured-item-\d+\.png$/)
+      expect(await fetchFeaturedItemImage(testFeaturedItemId)).toEqual(originalImage)
       expect(updatedFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${updatedFeaturedItem.id}`
       )
@@ -388,6 +389,7 @@ describe('execute', () => {
       expect(updatedFeaturedItem.content).toBe((newFeaturedItems[0] as CustomFeaturedItem).content)
       expect(updatedFeaturedItem.displayOrder).toBe(newFeaturedItems[0].displayOrder)
       expect(updatedFeaturedItem.imageFileName).toMatch(/^featured-item-\d+\.png$/)
+      expect(await fetchFeaturedItemImage(testFeaturedItemId)).not.toEqual(originalImage)
       expect(updatedFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${updatedFeaturedItem.id}`
       )
@@ -418,6 +420,7 @@ describe('execute', () => {
       expect(testFeaturedItem.displayOrder).toBe(newFeaturedItems[0].displayOrder)
       // Should keep the existing file even if a file was provided because keepFile is true
       expect(testFeaturedItem.imageFileName).toMatch(/^featured-item-\d+\.png$/)
+      expect(await fetchFeaturedItemImage(testFeaturedItemId)).toEqual(originalImage)
       expect(testFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${updatedFeaturedItemsResponse[0].id}`
       )
