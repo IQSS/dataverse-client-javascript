@@ -45,6 +45,11 @@ import { SetDatasetCurationStatus } from './domain/useCases/curation/SetDatasetC
 import { DeleteDatasetCurationStatus } from './domain/useCases/curation/DeleteDatasetCurationStatus'
 import { ReturnDatasetToAuthor } from './domain/useCases/curation/ReturnDatasetToAuthor'
 import { SubmitDatasetForReview } from './domain/useCases/curation/SubmitDatasetForReview'
+import { GetDatasetThumbnailCandidates } from './domain/useCases/GetDatasetThumbnailCandidates'
+import { GetDatasetThumbnail } from './domain/useCases/GetDatasetThumbnail'
+import { SetDatasetThumbnailFromFile } from './domain/useCases/SetDatasetThumbnailFromFile'
+import { UploadDatasetThumbnail } from './domain/useCases/UploadDatasetThumbnail'
+import { DeleteDatasetThumbnail } from './domain/useCases/DeleteDatasetThumbnail'
 
 const datasetsRepository = new DatasetsRepository()
 const getAllowedDatasetCurationLabels = new GetAllowedDatasetCurationLabels(datasetsRepository)
@@ -106,10 +111,20 @@ const getDatasetStorageDriver = new GetDatasetStorageDriver(datasetsRepository)
 const getDatasetUploadLimits = new GetDatasetUploadLimits(datasetsRepository)
 const getDatasetReviews = new GetDatasetReviews(datasetsRepository)
 const exportDatasetMetadata = new ExportDatasetMetadata(datasetsRepository)
+const getDatasetThumbnailCandidates = new GetDatasetThumbnailCandidates(datasetsRepository)
+const getDatasetThumbnail = new GetDatasetThumbnail(datasetsRepository)
+const setDatasetThumbnailFromFile = new SetDatasetThumbnailFromFile(datasetsRepository)
+const uploadDatasetThumbnail = new UploadDatasetThumbnail(datasetsRepository)
+const deleteDatasetThumbnail = new DeleteDatasetThumbnail(datasetsRepository)
 
 export { DatasetCurationStatus, DatasetReviewSubmission } from './domain/models/DatasetCuration'
 
 export {
+  getDatasetThumbnailCandidates,
+  getDatasetThumbnail,
+  setDatasetThumbnailFromFile,
+  uploadDatasetThumbnail,
+  deleteDatasetThumbnail,
   getAllowedDatasetCurationLabels,
   getDatasetCurationStatus,
   getDatasetCurationStatusHistory,
@@ -153,6 +168,7 @@ export {
   exportDatasetMetadata
 }
 export { DatasetNotNumberedVersion } from './domain/models/DatasetNotNumberedVersion'
+export { DatasetThumbnailCandidate } from './domain/models/DatasetThumbnailCandidate'
 export { ExportedDatasetMetadata } from './domain/models/ExportedDatasetMetadata'
 export { DatasetUserPermissions } from './domain/models/DatasetUserPermissions'
 export { DatasetLock, DatasetLockType } from './domain/models/DatasetLock'

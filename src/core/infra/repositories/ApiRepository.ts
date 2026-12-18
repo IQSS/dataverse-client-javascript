@@ -18,6 +18,23 @@ export abstract class ApiRepository {
       })
   }
 
+  protected async doGetOptionalBinary(
+    apiEndpoint: string
+  ): Promise<AxiosResponse<ArrayBuffer> | undefined> {
+    const requestConfig = buildRequestConfig(true, {})
+    // Axios' Node adapter needs arraybuffer to preserve bytes before Blob conversion.
+    requestConfig.responseType = 'arraybuffer'
+
+    try {
+      return await axios.get<ArrayBuffer>(buildRequestUrl(apiEndpoint), requestConfig)
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        return undefined
+      }
+      throw new ReadError(this.buildErrorMessage(error))
+    }
+  }
+
   public async doPost(
     apiEndpoint: string,
     data: string | object | boolean,
@@ -63,7 +80,16 @@ export abstract class ApiRepository {
   private buildErrorMessage(error: any): string {
     const status =
       error.response && error.response.status ? error.response.status : 'unknown error status'
-    const message = error.response && error.response.data ? ` ${error.response.data.message}` : ''
+    let data = error.response?.data
+    if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+      const text = new TextDecoder().decode(data)
+      try {
+        data = JSON.parse(text)
+      } catch {
+        data = { message: text }
+      }
+    }
+    const message = data ? ` ${data.message}` : ''
     return `[${status}]${message}`
   }
 
