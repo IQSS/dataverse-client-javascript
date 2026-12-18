@@ -1,4 +1,5 @@
 import { ApiRepository } from '../../../core/infra/repositories/ApiRepository'
+import { ApiConstants } from '../../../core/infra/repositories/ApiConstants'
 import { IDatasetsRepository } from '../../domain/repositories/IDatasetsRepository'
 import { Dataset, VersionUpdateType } from '../../domain/models/Dataset'
 import {
@@ -20,6 +21,7 @@ import { transformDatasetPreviewsResponseToDatasetPreviewSubset } from './transf
 import { DatasetVersionDiff } from '../../domain/models/DatasetVersionDiff'
 import { transformDatasetVersionDiffResponseToDatasetVersionDiff } from './transformers/datasetVersionDiffTransformers'
 import { DatasetDownloadCount } from '../../domain/models/DatasetDownloadCount'
+import { DatasetThumbnailCandidate } from '../../domain/models/DatasetThumbnailCandidate'
 import { DatasetVersionSummarySubset } from '../../domain/models/DatasetVersionSummaryInfo'
 import { DatasetVersionSubset } from '../../domain/models/DatasetVersionSubset'
 import { DatasetLinkedCollection } from '../../domain/models/DatasetLinkedCollection'
@@ -44,6 +46,7 @@ import {
   transformCurrentCurationStatus,
   transformAllowedCurationLabels
 } from './transformers/datasetCurationTransformers'
+import { transformDatasetThumbnailCandidatesResponseToDatasetThumbnailCandidates } from './transformers/datasetThumbnailTransformers'
 
 export interface GetAllDatasetPreviewsQueryParams {
   per_page?: number
@@ -53,6 +56,50 @@ export interface GetAllDatasetPreviewsQueryParams {
 
 export class DatasetsRepository extends ApiRepository implements IDatasetsRepository {
   private readonly datasetsResourceName: string = 'datasets'
+
+  private buildThumbnailEndpoint(datasetId: number | string, operation?: string): string {
+    return this.buildApiEndpoint(
+      this.datasetsResourceName,
+      operation ? `thumbnail/${operation}` : 'thumbnail',
+      typeof datasetId === 'string' ? encodeURIComponent(datasetId) : datasetId
+    )
+  }
+
+  public async getDatasetThumbnailCandidates(
+    datasetId: number | string
+  ): Promise<DatasetThumbnailCandidate[]> {
+    const response = await this.doGet(this.buildThumbnailEndpoint(datasetId, 'candidates'), true)
+    return transformDatasetThumbnailCandidatesResponseToDatasetThumbnailCandidates(
+      response.data.data
+    )
+  }
+
+  public async getDatasetThumbnail(datasetId: number | string): Promise<Blob | undefined> {
+    const response = await this.doGetOptionalBinary(this.buildThumbnailEndpoint(datasetId))
+    return response === undefined ? undefined : new Blob([response.data], { type: 'image/png' })
+  }
+
+  public async setDatasetThumbnailFromFile(
+    datasetId: number | string,
+    fileId: number
+  ): Promise<void> {
+    await this.doPost(this.buildThumbnailEndpoint(datasetId, String(fileId)), '')
+  }
+
+  public async uploadDatasetThumbnail(datasetId: number | string, file: Blob): Promise<void> {
+    const formData = new FormData()
+    formData.append('file', file)
+    await this.doPost(
+      this.buildThumbnailEndpoint(datasetId),
+      formData,
+      {},
+      ApiConstants.CONTENT_TYPE_MULTIPART_FORM_DATA
+    )
+  }
+
+  public async deleteDatasetThumbnail(datasetId: number | string): Promise<void> {
+    await this.doDelete(this.buildThumbnailEndpoint(datasetId))
+  }
 
   private buildCurationEndpoint(datasetId: number | string, operation: string): string {
     return this.buildApiEndpoint(

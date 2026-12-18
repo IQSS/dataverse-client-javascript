@@ -67,6 +67,8 @@ The different use cases currently available in the package are classified below,
     - [Get Dataset Available Dataset Types](#get-dataset-available-dataset-types)
     - [Get Dataset Available Dataset Type](#get-dataset-available-dataset-type)
     - [Get Dataset Upload Limits](#get-dataset-upload-limits)
+    - [Get Dataset Thumbnail Candidates](#get-dataset-thumbnail-candidates)
+    - [Get Dataset Thumbnail](#get-dataset-thumbnail)
   - [Datasets write use cases](#datasets-write-use-cases)
     - [Set Dataset Curation Status](#set-dataset-curation-status)
     - [Delete Dataset Curation Status](#delete-dataset-curation-status)
@@ -84,6 +86,9 @@ The different use cases currently available in the package are classified below,
     - [Link Dataset Type with Metadata Blocks](#link-dataset-type-with-metadata-blocks)
     - [Set Available Licenses For Dataset Type](#set-available-licenses-for-dataset-type)
     - [Delete a Dataset Type](#delete-a-dataset-type)
+    - [Set Dataset Thumbnail From File](#set-dataset-thumbnail-from-file)
+    - [Upload Dataset Thumbnail](#upload-dataset-thumbnail)
+    - [Delete Dataset Thumbnail](#delete-dataset-thumbnail)
 - [Files](#Files)
   - [Files read use cases](#files-read-use-cases)
     - [Get a File](#get-a-file)
@@ -1487,7 +1492,101 @@ Example returned value:
 }
 ```
 
+#### Get Dataset Thumbnail Candidates
+
+Returns `Promise<DatasetThumbnailCandidate[]>` containing the available thumbnail images. Each candidate has `base64Image`, a base64-encoded image, and an optional `dataFileId`. File candidates include their file ID; a custom uploaded image has no `dataFileId`. An empty array means no candidates are available. The model is exported from the package root.
+
+The `datasetId` accepts a numeric ID or persistent identifier. Configure authentication with `ApiConfig` before calling; backend failures propagate as `ReadError`.
+
+##### Example call:
+
+```typescript
+import { getDatasetThumbnailCandidates } from '@iqss/dataverse-client-javascript'
+
+const candidates = await getDatasetThumbnailCandidates.execute('doi:10.77777/FK2/AAAAAA')
+const fileCandidate = candidates.find((candidate) => candidate.dataFileId !== undefined)
+```
+
+_See [use case](../src/datasets/domain/useCases/GetDatasetThumbnailCandidates.ts) implementation_.
+
+#### Get Dataset Thumbnail
+
+Returns the current thumbnail as `Promise<Blob | undefined>`, with PNG image data. A not-found response means the thumbnail is unavailable and returns `undefined`; other backend failures propagate as `ReadError`.
+
+The `datasetId` accepts a numeric ID or persistent identifier. Configure authentication with `ApiConfig` before calling. The SDK retrieves the image using the configured authentication, including for private drafts the caller can access. Do not use a raw API URL as an image source when authentication is required.
+
+##### Example call:
+
+```typescript
+import { getDatasetThumbnail } from '@iqss/dataverse-client-javascript'
+
+const thumbnail = await getDatasetThumbnail.execute('doi:10.77777/FK2/AAAAAA')
+if (thumbnail) {
+  const image = document.createElement('img')
+  const previewUrl = URL.createObjectURL(thumbnail)
+  const cleanup = () => URL.revokeObjectURL(previewUrl)
+  image.onload = cleanup
+  image.onerror = cleanup
+  image.src = previewUrl
+  document.body.append(image)
+}
+```
+
+Revoke object URLs when they are no longer needed, including when a component is disposed before its image loads.
+
+_See [use case](../src/datasets/domain/useCases/GetDatasetThumbnail.ts) implementation_.
+
 ### Datasets Write Use Cases
+
+#### Set Dataset Thumbnail From File
+
+Selects a dataset file as the thumbnail. Pass the numeric `dataFileId` of a file candidate returned by `getDatasetThumbnailCandidates`. Custom-image candidates have no file ID; use `uploadDatasetThumbnail` to upload an image instead.
+
+The `datasetId` accepts a numeric ID or persistent identifier. Configure authentication with `ApiConfig` before calling. Returns `Promise<void>`; backend failures propagate as `WriteError`.
+
+##### Example call:
+
+```typescript
+import { setDatasetThumbnailFromFile } from '@iqss/dataverse-client-javascript'
+
+await setDatasetThumbnailFromFile.execute('doi:10.77777/FK2/AAAAAA', 12)
+```
+
+_See [use case](../src/datasets/domain/useCases/SetDatasetThumbnailFromFile.ts) implementation_.
+
+#### Upload Dataset Thumbnail
+
+Uploads a custom thumbnail from a `Blob` (including a browser `File`) as multipart form data. The backend determines whether the image is accepted.
+
+The `datasetId` accepts a numeric ID or persistent identifier. Configure authentication with `ApiConfig` before calling. Returns `Promise<void>`; backend failures propagate as `WriteError`.
+
+##### Example call:
+
+```typescript
+import { uploadDatasetThumbnail } from '@iqss/dataverse-client-javascript'
+
+async function uploadThumbnail(file: File): Promise<void> {
+  await uploadDatasetThumbnail.execute('doi:10.77777/FK2/AAAAAA', file)
+}
+```
+
+_See [use case](../src/datasets/domain/useCases/UploadDatasetThumbnail.ts) implementation_.
+
+#### Delete Dataset Thumbnail
+
+Removes the dataset thumbnail.
+
+The `datasetId` accepts a numeric ID or persistent identifier. Configure authentication with `ApiConfig` before calling. Returns `Promise<void>`; backend failures propagate as `WriteError`.
+
+##### Example call:
+
+```typescript
+import { deleteDatasetThumbnail } from '@iqss/dataverse-client-javascript'
+
+await deleteDatasetThumbnail.execute('doi:10.77777/FK2/AAAAAA')
+```
+
+_See [use case](../src/datasets/domain/useCases/DeleteDatasetThumbnail.ts) implementation_.
 
 #### Set Dataset Curation Status
 
