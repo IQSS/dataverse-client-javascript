@@ -1494,7 +1494,7 @@ Example returned value:
 
 #### Get Dataset Thumbnail Candidates
 
-Returns `Promise<DatasetThumbnailCandidate[]>` containing the available thumbnail images. Each candidate has `base64Image`, a base64-encoded image, and an optional `dataFileId`. File candidates include their file ID; a custom uploaded image has no `dataFileId`. An empty array means no candidates are available. The model is exported from the package root.
+Returns `Promise<DatasetThumbnailCandidate[]>`. Each candidate has an optional `base64Image`, a base64-encoded image, and an optional `dataFileId`. File candidates include their file ID; a custom uploaded image has no `dataFileId`. The server can return a file candidate without `base64Image` when preview generation is unavailable; do not offer that entry as a selectable image. An empty array means no candidates are available. The model is exported from the package root.
 
 The `datasetId` accepts a numeric ID or persistent identifier. Configure authentication with `ApiConfig` before calling; backend failures propagate as `ReadError`.
 

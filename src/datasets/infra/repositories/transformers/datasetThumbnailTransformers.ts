@@ -5,7 +5,10 @@ export const transformDatasetThumbnailCandidatesResponseToDatasetThumbnailCandid
   payload: DatasetThumbnailCandidatesPayload
 ): DatasetThumbnailCandidate[] => {
   return payload.map((item) => {
-    const candidate: DatasetThumbnailCandidate = { base64Image: item.base64image }
+    const candidate: DatasetThumbnailCandidate = {}
+    if (item.base64image !== undefined) {
+      candidate.base64Image = item.base64image
+    }
     if (item.dataFileId !== undefined) {
       candidate.dataFileId = item.dataFileId
     }

@@ -1,5 +1,5 @@
 interface DatasetThumbnailCandidatePayload {
-  base64image: string
+  base64image?: string
   dataFileId?: number
 }
 

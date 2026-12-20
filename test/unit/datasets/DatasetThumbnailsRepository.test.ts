@@ -77,6 +77,22 @@ describe('dataset thumbnail requests', () => {
     await expect(sut.getDatasetThumbnailCandidates(7)).resolves.toStrictEqual([])
   })
 
+  test('preserves file candidates when the server cannot generate their preview', async () => {
+    jest.spyOn(axios, 'get').mockResolvedValue({
+      data: {
+        data: [
+          { dataFileId: 84 },
+          { base64image: 'data:image/png;base64,available', dataFileId: 42 }
+        ]
+      }
+    })
+
+    await expect(sut.getDatasetThumbnailCandidates(7)).resolves.toStrictEqual([
+      { dataFileId: 84 },
+      { base64Image: 'data:image/png;base64,available', dataFileId: 42 }
+    ])
+  })
+
   test.each([401, 403, 404, 500])(
     'does not hide a candidate-list HTTP %s error',
     async (status) => {
