@@ -18,6 +18,9 @@ export async function readDatasetThumbnailFile(
 }
 
 export function decodeThumbnailCandidate(candidate: DatasetThumbnailCandidate): Buffer {
+  if (candidate.base64Image === undefined) {
+    throw new Error('Expected a thumbnail candidate with an image preview')
+  }
   expect(candidate.base64Image).toMatch(/^data:image\/png;base64,/)
   return Buffer.from(candidate.base64Image.replace(/^data:image\/png;base64,/, ''), 'base64')
 }
