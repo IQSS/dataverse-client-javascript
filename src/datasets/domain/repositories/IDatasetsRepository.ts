@@ -8,6 +8,7 @@ import { DatasetDeaccessionDTO } from '../dtos/DatasetDeaccessionDTO'
 import { MetadataBlock } from '../../../metadataBlocks'
 import { DatasetVersionDiff } from '../models/DatasetVersionDiff'
 import { DatasetDownloadCount } from '../models/DatasetDownloadCount'
+import { DatasetThumbnailCandidate } from '../models/DatasetThumbnailCandidate'
 import { DatasetVersionSummarySubset } from '../models/DatasetVersionSummaryInfo'
 import { DatasetVersionSubset } from '../models/DatasetVersionSubset'
 import { DatasetLinkedCollection } from '../models/DatasetLinkedCollection'
@@ -25,6 +26,12 @@ import { DatasetNotNumberedVersion } from '../models/DatasetNotNumberedVersion'
 import { DatasetCurationStatus, DatasetReviewSubmission } from '../models/DatasetCuration'
 
 export interface IDatasetsRepository {
+  getDatasetThumbnailCandidates(datasetId: number | string): Promise<DatasetThumbnailCandidate[]>
+  getDatasetThumbnail(datasetId: number | string): Promise<Blob | undefined>
+  setDatasetThumbnailFromFile(datasetId: number | string, fileId: number): Promise<void>
+  uploadDatasetThumbnail(datasetId: number | string, file: Blob): Promise<void>
+  deleteDatasetThumbnail(datasetId: number | string): Promise<void>
+
   getAllowedDatasetCurationLabels(datasetId: number | string): Promise<string[]>
   getDatasetCurationStatus(datasetId: number | string): Promise<DatasetCurationStatus | null>
   getDatasetCurationStatusHistory(datasetId: number | string): Promise<DatasetCurationStatus[]>

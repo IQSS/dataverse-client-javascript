@@ -8,6 +8,8 @@ This changelog follows the principles of [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- Datasets: Added thumbnail candidate listing, authenticated image previews, file selection, custom image upload, and removal, supporting numeric and persistent identifiers. File candidates without generated previews remain identifiable by file ID.
+
 ### Changed
 
 ### Fixed
