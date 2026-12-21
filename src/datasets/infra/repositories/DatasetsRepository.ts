@@ -233,7 +233,7 @@ export class DatasetsRepository extends ApiRepository implements IDatasetsReposi
     )
     const response = await this.doGet(endpoint, true, { includeDeaccessioned })
 
-    const contentType = response.headers['content-type']
+    const contentType = String(response.headers['content-type'] ?? '')
     let content: string
     if (contentType && contentType.includes('application/json')) {
       content = JSON.stringify(response.data)
