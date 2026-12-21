@@ -3,7 +3,8 @@ import { IDatasetsRepository } from '../../domain/repositories/IDatasetsReposito
 import { Dataset, VersionUpdateType } from '../../domain/models/Dataset'
 import {
   transformVersionResponseToDataset,
-  transformDatasetModelToUpdateDatasetRequestPayload
+  transformDatasetModelToUpdateDatasetRequestPayload,
+  transformVersionPayloadToDataset
 } from './transformers/datasetTransformers'
 import { DatasetUserPermissions } from '../../domain/models/DatasetUserPermissions'
 import { transformDatasetUserPermissionsResponseToDatasetUserPermissions } from './transformers/datasetUserPermissionsTransformers'
@@ -20,6 +21,7 @@ import { DatasetVersionDiff } from '../../domain/models/DatasetVersionDiff'
 import { transformDatasetVersionDiffResponseToDatasetVersionDiff } from './transformers/datasetVersionDiffTransformers'
 import { DatasetDownloadCount } from '../../domain/models/DatasetDownloadCount'
 import { DatasetVersionSummarySubset } from '../../domain/models/DatasetVersionSummaryInfo'
+import { DatasetVersionSubset } from '../../domain/models/DatasetVersionSubset'
 import { DatasetLinkedCollection } from '../../domain/models/DatasetLinkedCollection'
 import { CitationFormat } from '../../domain/models/CitationFormat'
 import { transformDatasetLinkedCollectionsResponseToDatasetLinkedCollection } from './transformers/datasetLinkedCollectionsTransformers'
@@ -35,6 +37,13 @@ import { DatasetUploadLimits } from '../../domain/models/DatasetUploadLimits'
 import { DatasetReview } from '../../domain/models/DatasetReview'
 import { transformDatasetReviewsResponseToDatasetReviews } from './transformers/datasetReviewTransformers'
 import { ExportedDatasetMetadata } from '../../domain/models/ExportedDatasetMetadata'
+import { DatasetPayload } from './transformers/DatasetPayload'
+import { DatasetCurationStatus, DatasetReviewSubmission } from '../../domain/models/DatasetCuration'
+import {
+  transformCurationStatus,
+  transformCurrentCurationStatus,
+  transformAllowedCurationLabels
+} from './transformers/datasetCurationTransformers'
 
 export interface GetAllDatasetPreviewsQueryParams {
   per_page?: number
@@ -44,6 +53,62 @@ export interface GetAllDatasetPreviewsQueryParams {
 
 export class DatasetsRepository extends ApiRepository implements IDatasetsRepository {
   private readonly datasetsResourceName: string = 'datasets'
+
+  private buildCurationEndpoint(datasetId: number | string, operation: string): string {
+    return this.buildApiEndpoint(
+      this.datasetsResourceName,
+      operation,
+      typeof datasetId === 'string' ? encodeURIComponent(datasetId) : datasetId
+    )
+  }
+
+  public async getAllowedDatasetCurationLabels(datasetId: number | string): Promise<string[]> {
+    const response = await this.doGet(
+      this.buildCurationEndpoint(datasetId, 'allowedCurationLabels'),
+      true
+    )
+    return transformAllowedCurationLabels(response.data.data)
+  }
+
+  public async getDatasetCurationStatus(
+    datasetId: number | string
+  ): Promise<DatasetCurationStatus | null> {
+    const response = await this.doGet(this.buildCurationEndpoint(datasetId, 'curationStatus'), true)
+    return transformCurrentCurationStatus(response.data.data)
+  }
+
+  public async getDatasetCurationStatusHistory(
+    datasetId: number | string
+  ): Promise<DatasetCurationStatus[]> {
+    const response = await this.doGet(
+      this.buildCurationEndpoint(datasetId, 'curationStatus'),
+      true,
+      { includeHistory: true }
+    )
+    return response.data.data.map(transformCurationStatus)
+  }
+
+  public async setDatasetCurationStatus(datasetId: number | string, label: string): Promise<void> {
+    await this.doPut(this.buildCurationEndpoint(datasetId, 'curationStatus'), '', { label })
+  }
+
+  public async deleteDatasetCurationStatus(datasetId: number | string): Promise<void> {
+    await this.doDelete(this.buildCurationEndpoint(datasetId, 'curationStatus'))
+  }
+
+  public async returnDatasetToAuthor(
+    datasetId: number | string,
+    reasonForReturn: string
+  ): Promise<void> {
+    await this.doPost(this.buildCurationEndpoint(datasetId, 'returnToAuthor'), { reasonForReturn })
+  }
+
+  public async submitDatasetForReview(
+    datasetId: number | string
+  ): Promise<DatasetReviewSubmission> {
+    const response = await this.doPost(this.buildCurationEndpoint(datasetId, 'submitForReview'), '')
+    return { inReview: response.data.data.inReview, message: response.data.data.message }
+  }
 
   public async getDatasetSummaryFieldNames(): Promise<string[]> {
     return this.doGet(this.buildApiEndpoint(this.datasetsResourceName, 'summaryFieldNames'))
@@ -366,6 +431,42 @@ export class DatasetsRepository extends ApiRepository implements IDatasetsReposi
       .then((response) => ({
         summaries: response.data.data,
         totalCount: response.data.totalCount
+      }))
+      .catch((error) => {
+        throw error
+      })
+  }
+
+  public async getDatasetVersions(
+    datasetId: string | number,
+    limit?: number,
+    offset?: number,
+    excludeMetadataBlocks?: boolean,
+    keepRawFields?: boolean
+  ): Promise<DatasetVersionSubset> {
+    const queryParams = new URLSearchParams()
+
+    if (limit) {
+      queryParams.set('limit', limit.toString())
+    }
+
+    if (offset) {
+      queryParams.set('offset', offset.toString())
+    }
+
+    if (excludeMetadataBlocks !== undefined) {
+      queryParams.set('excludeMetadataBlocks', excludeMetadataBlocks.toString())
+    }
+
+    return this.doGet(
+      this.buildApiEndpoint(this.datasetsResourceName, 'versions', datasetId),
+      true,
+      queryParams
+    )
+      .then((response) => ({
+        versions: response.data.data.map((x: DatasetPayload) =>
+          transformVersionPayloadToDataset(x, keepRawFields ?? false)
+        )
       }))
       .catch((error) => {
         throw error

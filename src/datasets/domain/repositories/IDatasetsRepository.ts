@@ -9,6 +9,7 @@ import { MetadataBlock } from '../../../metadataBlocks'
 import { DatasetVersionDiff } from '../models/DatasetVersionDiff'
 import { DatasetDownloadCount } from '../models/DatasetDownloadCount'
 import { DatasetVersionSummarySubset } from '../models/DatasetVersionSummaryInfo'
+import { DatasetVersionSubset } from '../models/DatasetVersionSubset'
 import { DatasetLinkedCollection } from '../models/DatasetLinkedCollection'
 import { CitationFormat } from '../models/CitationFormat'
 import { FormattedCitation } from '../models/FormattedCitation'
@@ -21,8 +22,17 @@ import { DatasetUploadLimits } from '../models/DatasetUploadLimits'
 import { DatasetReview } from '../models/DatasetReview'
 import { ExportedDatasetMetadata } from '../models/ExportedDatasetMetadata'
 import { DatasetNotNumberedVersion } from '../models/DatasetNotNumberedVersion'
+import { DatasetCurationStatus, DatasetReviewSubmission } from '../models/DatasetCuration'
 
 export interface IDatasetsRepository {
+  getAllowedDatasetCurationLabels(datasetId: number | string): Promise<string[]>
+  getDatasetCurationStatus(datasetId: number | string): Promise<DatasetCurationStatus | null>
+  getDatasetCurationStatusHistory(datasetId: number | string): Promise<DatasetCurationStatus[]>
+  setDatasetCurationStatus(datasetId: number | string, label: string): Promise<void>
+  deleteDatasetCurationStatus(datasetId: number | string): Promise<void>
+  returnDatasetToAuthor(datasetId: number | string, reasonForReturn: string): Promise<void>
+  submitDatasetForReview(datasetId: number | string): Promise<DatasetReviewSubmission>
+
   getDataset(
     datasetId: number | string,
     datasetVersionId: string,
@@ -77,6 +87,13 @@ export interface IDatasetsRepository {
     limit?: number,
     offset?: number
   ): Promise<DatasetVersionSummarySubset>
+  getDatasetVersions(
+    datasetId: number | string,
+    limit?: number,
+    offset?: number,
+    excludeMetadataBlocks?: boolean,
+    keepRawFields?: boolean
+  ): Promise<DatasetVersionSubset>
   deleteDatasetDraft(datasetId: number | string): Promise<void>
   linkDataset(datasetId: number | string, collectionIdOrAlias: number | string): Promise<void>
   unlinkDataset(datasetId: number | string, collectionIdOrAlias: number | string): Promise<void>

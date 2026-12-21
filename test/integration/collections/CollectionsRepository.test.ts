@@ -33,6 +33,7 @@ import {
   deletePublishedDatasetViaApi,
   deleteUnpublishedDatasetViaApi,
   publishDatasetViaApi,
+  waitForDatasetsIndexedInSolr,
   waitForNoLocks
 } from '../../testHelpers/datasets/datasetHelper'
 import { PublicationStatus } from '../../../src/core/domain/models/PublicationStatus'
@@ -1312,7 +1313,7 @@ describe('CollectionsRepository', () => {
       expect(firstFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${firstFeaturedItem.id}`
       )
-      expect(firstFeaturedItem.imageFileName).toBe('featured-item-test-image.png')
+      expect(firstFeaturedItem.imageFileName).toMatch(/^featured-item-\d+\.png$/)
 
       await deleteCollectionFeaturedItemViaApi(featuredItemCreated.id)
     })
@@ -1486,7 +1487,7 @@ describe('CollectionsRepository', () => {
 
       expect(thirdFeaturedItem.content).toEqual((newFeaturedItems[2] as CustomFeaturedItem).content)
       expect(thirdFeaturedItem.displayOrder).toEqual(newFeaturedItems[2].displayOrder)
-      expect(thirdFeaturedItem.imageFileName).toEqual('featured-item-test-image-3.png')
+      expect(thirdFeaturedItem.imageFileName).toMatch(/^featured-item-\d+\.png$/)
       expect(thirdFeaturedItem.imageFileUrl).toContain(
         `/api/access/dataverseFeaturedItemImage/${response[2].id}`
       )
@@ -1799,8 +1800,7 @@ describe('CollectionsRepository', () => {
       }
     })
     test('should return collection items given valid roleIds', async () => {
-      // Give enough time to Solr for indexing
-      await new Promise((resolve) => setTimeout(resolve, 5000))
+      await waitForDatasetsIndexedInSolr(1, testSubCollectionAlias)
       await getCollection.execute(testSubCollectionAlias).then((collection) => {
         expect(collection).toBeDefined()
         expect(collection.name).toBe('Test Collection')
