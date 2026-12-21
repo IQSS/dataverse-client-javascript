@@ -1,4 +1,5 @@
 import { DvObjectOwnerNode } from '../../../core/domain/models/DvObjectOwnerNode'
+import { License } from '../../../licenses'
 
 export interface Dataset {
   id: number
@@ -11,8 +12,11 @@ export interface Dataset {
   alternativePersistentId?: string
   publicationDate?: string
   citationDate?: string
+  guestbookId?: number
+  templateId?: number
   metadataBlocks: DatasetMetadataBlocks
   isPartOf: DvObjectOwnerNode
+  datasetType?: string
 }
 
 export interface DatasetVersionInfo {
@@ -20,7 +24,12 @@ export interface DatasetVersionInfo {
   minorNumber: number
   state: DatasetVersionState
   createTime: Date
-  lastUpdateTime: Date
+  /**
+   * The timestamp of the last update to this dataset version.
+   * Format: ISO 8601 string (e.g., "2023-06-01T12:34:56Z").
+   * Used for optimistic concurrency control to detect concurrent updates.
+   */
+  lastUpdateTime: string
   releaseTime?: Date
   deaccessionNote?: string
 }
@@ -32,11 +41,7 @@ export enum DatasetVersionState {
   DEACCESSIONED = 'DEACCESSIONED'
 }
 
-export interface DatasetLicense {
-  name: string
-  uri: string
-  iconUri?: string
-}
+export type DatasetLicense = Pick<License, 'name' | 'uri' | 'iconUri'>
 
 export interface CustomTerms {
   termsOfUse: string
@@ -48,6 +53,7 @@ export interface CustomTerms {
   conditions?: string
   disclaimer?: string
 }
+
 export interface TermsOfAccess {
   fileAccessRequest: boolean
   termsOfAccessForRestrictedFiles?: string

@@ -10,7 +10,8 @@ import { FileUploadDestination } from '../models/FileUploadDestination'
 import { UploadedFileDTO } from '../dtos/UploadedFileDTO'
 import { UpdateFileMetadataDTO } from '../dtos/UpdateFileMetadataDTO'
 import { RestrictFileDTO } from '../dtos/RestrictFileDTO'
-import { FileVersionSummaryInfo } from '../models/FileVersionSummaryInfo'
+import { FileVersionSummarySubset } from '../models/FileVersionSummaryInfo'
+import { FileCitationFormat } from '../models/FileCitationFormat'
 
 export interface IFilesRepository {
   getDatasetFiles(
@@ -57,6 +58,12 @@ export interface IFilesRepository {
     includeDeaccessioned: boolean
   ): Promise<string>
 
+  getFileCitationByFormat(
+    fileId: number | string,
+    format: FileCitationFormat,
+    version?: string
+  ): Promise<string>
+
   getFileUploadDestination(datasetId: number | string, file: File): Promise<FileUploadDestination>
 
   addUploadedFilesToDataset(
@@ -72,7 +79,8 @@ export interface IFilesRepository {
 
   updateFileMetadata(
     fileId: number | string,
-    updateFileMetadataDTO: UpdateFileMetadataDTO
+    updateFileMetadataDTO: UpdateFileMetadataDTO,
+    sourceLastUpdateTime?: string
   ): Promise<void>
 
   updateFileTabularTags(
@@ -87,7 +95,11 @@ export interface IFilesRepository {
     replace?: boolean
   ): Promise<void>
 
-  getFileVersionSummaries(fileId: number | string): Promise<FileVersionSummaryInfo[]>
+  getFileVersionSummaries(
+    fileId: number | string,
+    limit?: number,
+    offset?: number
+  ): Promise<FileVersionSummarySubset>
 
   isFileDeleted(fileId: number | string): Promise<boolean>
 }

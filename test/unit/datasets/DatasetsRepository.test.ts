@@ -12,7 +12,11 @@ import {
   createUpdateDatasetRequestPayload
 } from '../../testHelpers/datasets/datasetHelper'
 import { TestConstants } from '../../testHelpers/TestConstants'
-import { DatasetNotNumberedVersion, DatasetPreviewSubset } from '../../../src/datasets'
+import {
+  DatasetNotNumberedVersion,
+  DatasetPreviewSubset,
+  DatasetVersionSummarySubset
+} from '../../../src/datasets'
 import { createDatasetUserPermissionsModel } from '../../testHelpers/datasets/datasetUserPermissionsHelper'
 import {
   createDatasetLockModel,
@@ -22,6 +26,10 @@ import {
   createDatasetPreviewModel,
   createDatasetPreviewPayload
 } from '../../testHelpers/datasets/datasetPreviewHelper'
+import {
+  createDatasetReviewModel,
+  createDatasetReviewPayload
+} from '../../testHelpers/datasets/datasetReviewHelper'
 import {
   createDatasetDTO,
   createDatasetDeaccessionDTO,
@@ -786,6 +794,102 @@ describe('DatasetsRepository', () => {
     })
   })
 
+  describe('getDatasetReviews', () => {
+    const testDatasetReviews = [createDatasetReviewModel()]
+    const testDatasetReviewsResponse = {
+      data: {
+        status: 'OK',
+        data: {
+          reviews: [createDatasetReviewPayload()]
+        }
+      }
+    }
+
+    describe('by numeric id', () => {
+      const expectedApiEndpoint = `${TestConstants.TEST_API_URL}/datasets/${testDatasetModel.id}/reviews`
+
+      test('should return dataset reviews when providing id and response is successful', async () => {
+        jest.spyOn(axios, 'get').mockResolvedValue(testDatasetReviewsResponse)
+
+        // API Key auth
+        let actual = await sut.getDatasetReviews(testDatasetModel.id)
+
+        expect(axios.get).toHaveBeenCalledWith(
+          expectedApiEndpoint,
+          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+        )
+        expect(actual).toStrictEqual(testDatasetReviews)
+
+        // Session cookie auth
+        ApiConfig.init(TestConstants.TEST_API_URL, DataverseApiAuthMechanism.SESSION_COOKIE)
+
+        actual = await sut.getDatasetReviews(testDatasetModel.id)
+
+        expect(axios.get).toHaveBeenCalledWith(
+          expectedApiEndpoint,
+          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_SESSION_COOKIE
+        )
+        expect(actual).toStrictEqual(testDatasetReviews)
+      })
+
+      test('should return error result on error response', async () => {
+        jest.spyOn(axios, 'get').mockRejectedValue(TestConstants.TEST_ERROR_RESPONSE)
+
+        let error = undefined as unknown as ReadError
+        await sut.getDatasetReviews(testDatasetModel.id).catch((e) => (error = e))
+
+        expect(axios.get).toHaveBeenCalledWith(
+          expectedApiEndpoint,
+          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+        )
+        expect(error).toBeInstanceOf(Error)
+      })
+    })
+
+    describe('by persistent id', () => {
+      const expectedApiEndpoint = `${TestConstants.TEST_API_URL}/datasets/:persistentId/reviews?persistentId=${TestConstants.TEST_DUMMY_PERSISTENT_ID}`
+
+      test('should return dataset reviews when providing persistent id and response is successful', async () => {
+        jest.spyOn(axios, 'get').mockResolvedValue(testDatasetReviewsResponse)
+
+        // API Key auth
+        let actual = await sut.getDatasetReviews(TestConstants.TEST_DUMMY_PERSISTENT_ID)
+
+        expect(axios.get).toHaveBeenCalledWith(
+          expectedApiEndpoint,
+          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+        )
+        expect(actual).toStrictEqual(testDatasetReviews)
+
+        // Session cookie auth
+        ApiConfig.init(TestConstants.TEST_API_URL, DataverseApiAuthMechanism.SESSION_COOKIE)
+
+        actual = await sut.getDatasetReviews(TestConstants.TEST_DUMMY_PERSISTENT_ID)
+
+        expect(axios.get).toHaveBeenCalledWith(
+          expectedApiEndpoint,
+          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_SESSION_COOKIE
+        )
+        expect(actual).toStrictEqual(testDatasetReviews)
+      })
+
+      test('should return error result on error response', async () => {
+        jest.spyOn(axios, 'get').mockRejectedValue(TestConstants.TEST_ERROR_RESPONSE)
+
+        let error = undefined as unknown as ReadError
+        await sut
+          .getDatasetReviews(TestConstants.TEST_DUMMY_PERSISTENT_ID)
+          .catch((e) => (error = e))
+
+        expect(axios.get).toHaveBeenCalledWith(
+          expectedApiEndpoint,
+          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+        )
+        expect(error).toBeInstanceOf(Error)
+      })
+    })
+  })
+
   describe('createDataset', () => {
     const testNewDataset = createDatasetDTO()
     const testMetadataBlocks = [createDatasetMetadataBlockModel()]
@@ -1050,12 +1154,16 @@ describe('DatasetsRepository', () => {
   })
 
   describe('getDatasetVersionSummaries', () => {
-    const testDatasetVersionSummaries = createDatasetVersionSummaryModel()
+    const testDatasetVersionSummariesSubset: DatasetVersionSummarySubset = {
+      summaries: [createDatasetVersionSummaryModel()],
+      totalCount: 1
+    }
 
     const testDatasetVersionSummariesResponse = {
       data: {
         status: 'OK',
-        data: [testDatasetVersionSummaries]
+        data: testDatasetVersionSummariesSubset.summaries,
+        totalCount: testDatasetVersionSummariesSubset.totalCount
       }
     }
 
@@ -1068,22 +1176,37 @@ describe('DatasetsRepository', () => {
         // API Key auth
         let actual = await sut.getDatasetVersionsSummaries(testDatasetModel.id)
 
-        expect(axios.get).toHaveBeenCalledWith(
+        const expectedRequestParams = new URLSearchParams()
+
+        const expectedRequestConfigApiKey = {
+          params: expectedRequestParams,
+          headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY.headers
+        }
+
+        expect(axios.get).toHaveBeenNthCalledWith(
+          1,
           expectedApiEndpoint,
-          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+          expectedRequestConfigApiKey
         )
-        expect(actual).toStrictEqual([testDatasetVersionSummaries])
+        expect(actual).toStrictEqual(testDatasetVersionSummariesSubset)
 
         // Session cookie auth
         ApiConfig.init(TestConstants.TEST_API_URL, DataverseApiAuthMechanism.SESSION_COOKIE)
 
         actual = await sut.getDatasetVersionsSummaries(testDatasetModel.id)
 
-        expect(axios.get).toHaveBeenCalledWith(
+        const expectedRequestConfigSessionCookie = {
+          params: expectedRequestParams,
+          headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_SESSION_COOKIE.headers,
+          withCredentials: true
+        }
+
+        expect(axios.get).toHaveBeenNthCalledWith(
+          2,
           expectedApiEndpoint,
-          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_SESSION_COOKIE
+          expectedRequestConfigSessionCookie
         )
-        expect(actual).toStrictEqual([testDatasetVersionSummaries])
+        expect(actual).toStrictEqual(testDatasetVersionSummariesSubset)
       })
 
       test('should return error result on error response', async () => {
@@ -1092,10 +1215,14 @@ describe('DatasetsRepository', () => {
         let error = undefined as unknown as ReadError
         await sut.getDatasetVersionsSummaries(testDatasetModel.id).catch((e) => (error = e))
 
-        expect(axios.get).toHaveBeenCalledWith(
-          expectedApiEndpoint,
-          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
-        )
+        const expectedRequestParams = new URLSearchParams()
+
+        const expectedRequestConfigApiKey = {
+          params: expectedRequestParams,
+          headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY.headers
+        }
+
+        expect(axios.get).toHaveBeenCalledWith(expectedApiEndpoint, expectedRequestConfigApiKey)
         expect(error).toBeInstanceOf(ReadError)
       })
     })
@@ -1109,22 +1236,37 @@ describe('DatasetsRepository', () => {
         // API Key auth
         let actual = await sut.getDatasetVersionsSummaries(TestConstants.TEST_DUMMY_PERSISTENT_ID)
 
-        expect(axios.get).toHaveBeenCalledWith(
+        const expectedRequestParams = new URLSearchParams()
+
+        const expectedRequestConfigApiKey = {
+          params: expectedRequestParams,
+          headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY.headers
+        }
+
+        expect(axios.get).toHaveBeenNthCalledWith(
+          1,
           expectedApiEndpoint,
-          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+          expectedRequestConfigApiKey
         )
-        expect(actual).toStrictEqual([testDatasetVersionSummaries])
+        expect(actual).toStrictEqual(testDatasetVersionSummariesSubset)
 
         // Session cookie auth
         ApiConfig.init(TestConstants.TEST_API_URL, DataverseApiAuthMechanism.SESSION_COOKIE)
 
         actual = await sut.getDatasetVersionsSummaries(TestConstants.TEST_DUMMY_PERSISTENT_ID)
 
-        expect(axios.get).toHaveBeenCalledWith(
+        const expectedRequestConfigSessionCookie = {
+          params: expectedRequestParams,
+          headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_SESSION_COOKIE.headers,
+          withCredentials: true
+        }
+
+        expect(axios.get).toHaveBeenNthCalledWith(
+          2,
           expectedApiEndpoint,
-          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_SESSION_COOKIE
+          expectedRequestConfigSessionCookie
         )
-        expect(actual).toStrictEqual([testDatasetVersionSummaries])
+        expect(actual).toStrictEqual(testDatasetVersionSummariesSubset)
       })
 
       test('should return error result on error response', async () => {
@@ -1135,12 +1277,259 @@ describe('DatasetsRepository', () => {
           .getDatasetVersionsSummaries(TestConstants.TEST_DUMMY_PERSISTENT_ID)
           .catch((e) => (error = e))
 
-        expect(axios.get).toHaveBeenCalledWith(
-          expectedApiEndpoint,
-          TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
-        )
+        const expectedRequestParams = new URLSearchParams()
+
+        const expectedRequestConfigApiKey = {
+          params: expectedRequestParams,
+          headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY.headers
+        }
+
+        expect(axios.get).toHaveBeenCalledWith(expectedApiEndpoint, expectedRequestConfigApiKey)
         expect(error).toBeInstanceOf(ReadError)
       })
     })
+  })
+})
+
+describe('DatasetsRepository curation methods', () => {
+  const sut = new DatasetsRepository()
+  const status = {
+    label: 'Privacy Review',
+    createTime: '2026-10-14 12:00:00',
+    assigner: '@curator'
+  }
+  const label = 'Author contacted & approval + résumé / final?'
+  const operations = [
+    {
+      name: 'getAllowedDatasetCurationLabels',
+      verb: 'get' as const,
+      path: 'allowedCurationLabels',
+      params: {},
+      data: { message: 'Privacy Review,Final Approval' },
+      expected: ['Privacy Review', 'Final Approval'],
+      execute: (id: number | string) => sut.getAllowedDatasetCurationLabels(id)
+    },
+    {
+      name: 'getDatasetCurationStatus',
+      verb: 'get' as const,
+      path: 'curationStatus',
+      params: {},
+      data: status,
+      expected: status,
+      execute: (id: number | string) => sut.getDatasetCurationStatus(id)
+    },
+    {
+      name: 'getDatasetCurationStatusHistory',
+      verb: 'get' as const,
+      path: 'curationStatus',
+      params: { includeHistory: true },
+      data: [status],
+      expected: [status],
+      execute: (id: number | string) => sut.getDatasetCurationStatusHistory(id)
+    },
+    {
+      name: 'setDatasetCurationStatus',
+      verb: 'put' as const,
+      path: 'curationStatus',
+      params: { label },
+      data: { message: 'Updated' },
+      expected: undefined,
+      execute: (id: number | string) => sut.setDatasetCurationStatus(id, label)
+    },
+    {
+      name: 'deleteDatasetCurationStatus',
+      verb: 'delete' as const,
+      path: 'curationStatus',
+      params: {},
+      data: { message: 'Deleted' },
+      expected: undefined,
+      execute: (id: number | string) => sut.deleteDatasetCurationStatus(id)
+    },
+    {
+      name: 'submitDatasetForReview',
+      verb: 'post' as const,
+      path: 'submitForReview',
+      params: {},
+      data: { inReview: true, message: 'Submitted for review' },
+      expected: { inReview: true, message: 'Submitted for review' },
+      execute: (id: number | string) => sut.submitDatasetForReview(id)
+    }
+  ]
+
+  beforeEach(() => {
+    ApiConfig.init(
+      TestConstants.TEST_API_URL,
+      DataverseApiAuthMechanism.API_KEY,
+      TestConstants.TEST_DUMMY_API_KEY
+    )
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  describe.each(operations)('$name', ({ verb, path, params, data, expected, execute }) => {
+    test.each([42, 'doi:10.5072/FK2/A+B&C?#résumé'])(
+      'should send an authenticated request for %s',
+      async (id) => {
+        const request = jest.spyOn(axios, verb).mockResolvedValue({ data: { data } })
+        const endpoint =
+          typeof id === 'number'
+            ? `/datasets/${id}/${path}`
+            : `/datasets/:persistentId/${path}?persistentId=${encodeURIComponent(id)}`
+        const config = {
+          ...TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY,
+          params
+        }
+
+        expect(await execute(id)).toEqual(expected)
+        const url = `${TestConstants.TEST_API_URL}${endpoint}`
+        const args = verb === 'post' || verb === 'put' ? [url, '', config] : [url, config]
+        expect(request).toHaveBeenCalledWith(...args)
+      }
+    )
+
+    test('should support session authentication', async () => {
+      ApiConfig.init(TestConstants.TEST_API_URL, DataverseApiAuthMechanism.SESSION_COOKIE)
+      const request = jest.spyOn(axios, verb).mockResolvedValue({ data: { data } })
+      await execute(42)
+      const config = {
+        ...TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_SESSION_COOKIE,
+        params
+      }
+      const url = `${TestConstants.TEST_API_URL}/datasets/42/${path}`
+      const args = verb === 'post' || verb === 'put' ? [url, '', config] : [url, config]
+      expect(request).toHaveBeenCalledWith(...args)
+    })
+
+    test('should preserve backend permission errors', async () => {
+      jest
+        .spyOn(axios, verb)
+        .mockRejectedValue({ response: { status: 403, data: { message: 'Permission denied' } } })
+      await expect(execute(42)).rejects.toEqual(
+        verb === 'get'
+          ? new ReadError('[403] Permission denied')
+          : new WriteError('[403] Permission denied')
+      )
+    })
+  })
+
+  test.each([{ message: '' }, ''])('should normalize empty allowed labels %p', async (data) => {
+    jest.spyOn(axios, 'get').mockResolvedValue({ data: { data } })
+    expect(await sut.getAllowedDatasetCurationLabels(42)).toEqual([])
+  })
+
+  test('should preserve exact label whitespace', async () => {
+    jest
+      .spyOn(axios, 'get')
+      .mockResolvedValue({ data: { data: ' Privacy Review ,Final Approval' } })
+    expect(await sut.getAllowedDatasetCurationLabels(42)).toEqual([
+      ' Privacy Review ',
+      'Final Approval'
+    ])
+  })
+
+  test('should normalize an absent current status to null', async () => {
+    jest.spyOn(axios, 'get').mockResolvedValue({ data: { data: {} } })
+    expect(await sut.getDatasetCurationStatus(42)).toBeNull()
+  })
+
+  test('should preserve removal records and omitted legacy fields', async () => {
+    jest.spyOn(axios, 'get').mockResolvedValue({
+      data: {
+        data: [
+          { createTime: status.createTime, assigner: status.assigner },
+          { label: 'Legacy label' }
+        ]
+      }
+    })
+    expect(await sut.getDatasetCurationStatusHistory(42)).toStrictEqual([
+      { createTime: status.createTime, assigner: status.assigner },
+      { label: 'Legacy label' }
+    ])
+  })
+
+  test('should preserve a current removal record with no label', async () => {
+    const removal = { createTime: status.createTime, assigner: status.assigner }
+    jest.spyOn(axios, 'get').mockResolvedValue({ data: { data: removal } })
+
+    expect(await sut.getDatasetCurationStatus(42)).toStrictEqual(removal)
+  })
+
+  test('should return an empty history unchanged', async () => {
+    jest.spyOn(axios, 'get').mockResolvedValue({ data: { data: [] } })
+    expect(await sut.getDatasetCurationStatusHistory(42)).toEqual([])
+  })
+})
+
+describe('DatasetsRepository.returnDatasetToAuthor', () => {
+  const sut = new DatasetsRepository()
+  const reasonForReturn = 'Please fix metadata.\nKeep Unicode: résumé & notes.'
+  beforeEach(() =>
+    ApiConfig.init(
+      TestConstants.TEST_API_URL,
+      DataverseApiAuthMechanism.API_KEY,
+      TestConstants.TEST_DUMMY_API_KEY
+    )
+  )
+  afterEach(() => {
+    jest.restoreAllMocks()
+    ApiConfig.init(
+      TestConstants.TEST_API_URL,
+      DataverseApiAuthMechanism.API_KEY,
+      TestConstants.TEST_DUMMY_API_KEY
+    )
+  })
+  test.each([42, 'doi:10.5072/FK2/A+B&C?#résumé'])(
+    'posts JSON with authentication for %s',
+    async (id) => {
+      const request = jest
+        .spyOn(axios, 'post')
+        .mockResolvedValue({ data: { data: { inReview: false } } })
+      const endpoint =
+        typeof id === 'number'
+          ? `/datasets/${id}/returnToAuthor`
+          : `/datasets/:persistentId/returnToAuthor?persistentId=${encodeURIComponent(id)}`
+      expect(await sut.returnDatasetToAuthor(id, reasonForReturn)).toBeUndefined()
+      expect(request).toHaveBeenCalledWith(
+        `${TestConstants.TEST_API_URL}${endpoint}`,
+        JSON.stringify({ reasonForReturn }),
+        TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+      )
+    }
+  )
+  test('supports session cookies', async () => {
+    ApiConfig.init(TestConstants.TEST_API_URL, DataverseApiAuthMechanism.SESSION_COOKIE)
+    const request = jest.spyOn(axios, 'post').mockResolvedValue({ data: {} })
+    await sut.returnDatasetToAuthor(42, reasonForReturn)
+    expect(request).toHaveBeenCalledWith(
+      `${TestConstants.TEST_API_URL}/datasets/42/returnToAuthor`,
+      JSON.stringify({ reasonForReturn }),
+      TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_SESSION_COOKIE
+    )
+  })
+  test('supports bearer authentication', async () => {
+    ApiConfig.init(
+      TestConstants.TEST_API_URL,
+      DataverseApiAuthMechanism.BEARER_TOKEN,
+      undefined,
+      undefined,
+      () => 'test-token'
+    )
+    const request = jest.spyOn(axios, 'post').mockResolvedValue({ data: {} })
+    await sut.returnDatasetToAuthor(42, reasonForReturn)
+    expect(request).toHaveBeenCalledWith(
+      `${TestConstants.TEST_API_URL}/datasets/42/returnToAuthor`,
+      JSON.stringify({ reasonForReturn }),
+      {
+        params: {},
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-token' }
+      }
+    )
+  })
+  test.each([400, 401, 403, 404])('preserves backend errors with status %s', async (status) => {
+    jest
+      .spyOn(axios, 'post')
+      .mockRejectedValue({ response: { status, data: { message: 'Return rejected' } } })
+    await expect(sut.returnDatasetToAuthor(42, reasonForReturn)).rejects.toEqual(
+      new WriteError(`[${status}] Return rejected`)
+    )
   })
 })
