@@ -39,7 +39,8 @@ const DATAVERSE_API_REQUEST_HEADERS = {
 
 export const createDatasetModel = (
   license?: DatasetLicense,
-  addOptionalParameters = false
+  addOptionalParameters = false,
+  guestbookId?: number
 ): Dataset => {
   const datasetModel: Dataset = {
     id: 1,
@@ -51,7 +52,7 @@ export const createDatasetModel = (
       minorNumber: 0,
       state: DatasetVersionState.RELEASED,
       createTime: new Date(DATASET_CREATE_TIME_STR),
-      lastUpdateTime: new Date(DATASET_UPDATE_TIME_STR),
+      lastUpdateTime: DATASET_UPDATE_TIME_STR,
       releaseTime: new Date(DATASET_RELEASE_TIME_STR),
       deaccessionNote: undefined
     },
@@ -119,12 +120,16 @@ export const createDatasetModel = (
     datasetModel.publicationDate = '2021-01-01'
     datasetModel.citationDate = '2021-01-01'
   }
+  if (guestbookId !== undefined) {
+    datasetModel.guestbookId = guestbookId
+  }
   return datasetModel
 }
 
 export const createDatasetVersionPayload = (
   license?: DatasetLicense,
-  addOptionalProperties = false
+  addOptionalProperties = false,
+  guestbookId?: number
 ): DatasetPayload => {
   const datasetPayload: DatasetPayload = {
     id: 19,
@@ -256,6 +261,9 @@ export const createDatasetVersionPayload = (
     datasetPayload.publicationDate = '2021-01-01'
     datasetPayload.citationDate = '2021-01-01'
   }
+  if (guestbookId !== undefined) {
+    datasetPayload.guestbookId = guestbookId
+  }
   return datasetPayload
 }
 
@@ -303,6 +311,65 @@ export const publishDatasetViaApi = async (datasetId: number): Promise<AxiosResp
     )
   } catch (error) {
     throw new Error(`Error while publishing test dataset ${datasetId}`)
+  }
+}
+
+export const setUseStorageQuotasViaApi = async (
+  useStorageQuotas: boolean
+): Promise<AxiosResponse> => {
+  try {
+    return await axios.put(
+      `${TestConstants.TEST_API_URL}/admin/settings/:UseStorageQuotas`,
+      `${useStorageQuotas}`,
+      {
+        headers: {
+          'Content-Type': 'text/plain',
+          'X-Dataverse-Key': process.env.TEST_API_KEY
+        }
+      }
+    )
+  } catch (error) {
+    throw new Error(`Error while setting UseStorageQuotas to ${useStorageQuotas}`)
+  }
+}
+
+export const setDatasetStorageSizeViaApi = async (
+  datasetId: number | string,
+  sizeInBytes: number
+): Promise<AxiosResponse> => {
+  try {
+    return await axios.put(
+      `${TestConstants.TEST_API_URL}/datasets/${datasetId}/storage/quota`,
+      `${sizeInBytes}`,
+      {
+        headers: {
+          'Content-Type': 'text/plain',
+          'X-Dataverse-Key': process.env.TEST_API_KEY
+        }
+      }
+    )
+  } catch (error) {
+    throw new Error(`Error while setting storage quota for dataset ${datasetId}`)
+  }
+}
+
+export const loadMetadataBlockViaApi = async (metadataBlockTsv: string): Promise<AxiosResponse> => {
+  try {
+    return await axios.post(
+      `${TestConstants.TEST_API_URL}/admin/datasetfield/load`,
+      metadataBlockTsv,
+      {
+        headers: {
+          'Content-Type': 'text/tab-separated-values',
+          'X-Dataverse-Key': process.env.TEST_API_KEY
+        }
+      }
+    )
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? `[${error.response?.status}] ${error.response?.data?.message ?? error.message}`
+      : `${error}`
+    throw new Error(`Error while loading metadata block. Reason was: ${message}`)
   }
 }
 
@@ -514,6 +581,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
         isControlledVocabulary: false,
         displayFormat: '#VALUE',
         isRequired: true,
+        isAdvancedSearchFieldType: true,
         displayOrder: 0,
         displayOnCreate: true,
         typeClass: MetadataFieldTypeClass.Primitive
@@ -529,6 +597,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
         isControlledVocabulary: false,
         displayFormat: '#VALUE',
         isRequired: true,
+        isAdvancedSearchFieldType: false,
         displayOrder: 1,
         typeClass: MetadataFieldTypeClass.Compound,
         displayOnCreate: true,
@@ -544,6 +613,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
             isControlledVocabulary: false,
             displayFormat: '#VALUE',
             isRequired: true,
+            isAdvancedSearchFieldType: true,
             displayOrder: 2,
             displayOnCreate: true,
             typeClass: MetadataFieldTypeClass.Primitive
@@ -559,6 +629,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
             isControlledVocabulary: false,
             displayFormat: '#VALUE',
             isRequired: false,
+            isAdvancedSearchFieldType: true,
             displayOrder: 3,
             displayOnCreate: true,
             typeClass: MetadataFieldTypeClass.Primitive
@@ -577,6 +648,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
         isControlledVocabulary: false,
         displayFormat: '',
         isRequired: true,
+        isAdvancedSearchFieldType: false,
         displayOrder: 4,
         displayOnCreate: true,
         typeClass: MetadataFieldTypeClass.Primitive
@@ -592,6 +664,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
         isControlledVocabulary: false,
         displayFormat: '#NAME: #VALUE ',
         isRequired: false,
+        isAdvancedSearchFieldType: false,
         displayOrder: 5,
         displayOnCreate: true,
         typeClass: MetadataFieldTypeClass.Primitive
@@ -607,6 +680,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
         isControlledVocabulary: false,
         displayFormat: '#NAME: #VALUE ',
         isRequired: false,
+        isAdvancedSearchFieldType: false,
         displayOrder: 5,
         displayOnCreate: true,
         typeClass: MetadataFieldTypeClass.Primitive
@@ -623,6 +697,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
         isControlledVocabulary: false,
         displayFormat: ':',
         isRequired: false,
+        isAdvancedSearchFieldType: false,
         displayOrder: 6,
         typeClass: MetadataFieldTypeClass.Compound,
         displayOnCreate: true,
@@ -638,6 +713,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
             isControlledVocabulary: true,
             displayFormat: '#VALUE ',
             isRequired: false,
+            isAdvancedSearchFieldType: false,
             displayOrder: 7,
             displayOnCreate: true,
             controlledVocabularyValues: [
@@ -673,6 +749,7 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
             isControlledVocabulary: false,
             displayFormat: '#VALUE',
             isRequired: true,
+            isAdvancedSearchFieldType: false,
             displayOrder: 8,
             typeClass: MetadataFieldTypeClass.Primitive,
             displayOnCreate: true
@@ -684,9 +761,11 @@ export const createDatasetMetadataBlockModel = (): MetadataBlock => {
 }
 
 export const createNewDatasetRequestPayload = (
-  license?: DatasetLicense
+  license?: DatasetLicense,
+  datasetType?: string
 ): NewDatasetRequestPayload => {
   return {
+    datasetType,
     datasetVersion: {
       ...(license && { license }),
       metadataBlocks: {

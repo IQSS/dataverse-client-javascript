@@ -11,7 +11,7 @@ import {
 import { AxiosResponse } from 'axios'
 import {
   DatasetPayload,
-  LicensePayload,
+  DatasetLicensePayload,
   MetadataFieldPayload,
   MetadataBlocksPayload,
   MetadataFieldValuePayload,
@@ -31,6 +31,8 @@ import { MetadataBlock, MetadataFieldInfo } from '../../../../metadataBlocks'
 const turndownService = new TurndownService()
 
 export interface NewDatasetRequestPayload {
+  datasetType?: string
+  templateId?: number
   datasetVersion: {
     license?: DatasetLicense
     metadataBlocks: Record<string, MetadataBlockRequestPayload>
@@ -96,9 +98,12 @@ export const transformDatasetModelToUpdateDatasetRequestPayload = (
 
 export const transformDatasetModelToNewDatasetRequestPayload = (
   dataset: DatasetDTO,
-  metadataBlocks: MetadataBlock[]
+  metadataBlocks: MetadataBlock[],
+  datasetType?: string
 ): NewDatasetRequestPayload => {
   return {
+    datasetType,
+    ...(dataset.templateId !== undefined && { templateId: dataset.templateId }),
     datasetVersion: {
       ...(dataset.license && { license: dataset.license }),
       metadataBlocks: transformMetadataBlockModelsToRequestPayload(
@@ -232,7 +237,7 @@ export const transformVersionPayloadToDataset = (
       minorNumber: versionPayload.versionMinorNumber,
       state: versionPayload.versionState as DatasetVersionState,
       createTime: new Date(versionPayload.createTime),
-      lastUpdateTime: new Date(versionPayload.lastUpdateTime),
+      lastUpdateTime: versionPayload.lastUpdateTime,
       releaseTime: new Date(versionPayload.releaseTime),
       deaccessionNote: versionPayload.deaccessionNote
     },
@@ -251,17 +256,19 @@ export const transformVersionPayloadToDataset = (
         studyCompletion: transformPayloadText(keepRawFields, versionPayload.studyCompletion)
       }
     },
-    metadataBlocks: transformPayloadToDatasetMetadataBlocks(
-      versionPayload.metadataBlocks,
-      keepRawFields
-    ),
+    ...(versionPayload.metadataBlocks && {
+      metadataBlocks: transformPayloadToDatasetMetadataBlocks(
+        versionPayload.metadataBlocks,
+        keepRawFields
+      )
+    }),
     ...(versionPayload.isPartOf && {
       isPartOf: transformPayloadToOwnerNode(versionPayload.isPartOf)
     })
   }
   if ('license' in versionPayload) {
     datasetModel.license = transformPayloadToDatasetLicense(
-      versionPayload.license as LicensePayload
+      versionPayload.license as DatasetLicensePayload
     )
   } else {
     datasetModel.termsOfUse.customTerms = {
@@ -293,11 +300,20 @@ export const transformVersionPayloadToDataset = (
   if ('citationDate' in versionPayload) {
     datasetModel.citationDate = versionPayload.citationDate
   }
+  if ('guestbookId' in versionPayload) {
+    datasetModel.guestbookId = versionPayload.guestbookId
+  }
+  if ('templateId' in versionPayload) {
+    datasetModel.templateId = versionPayload.templateId
+  }
+  if ('datasetType' in versionPayload) {
+    datasetModel.datasetType = versionPayload.datasetType
+  }
   return datasetModel
 }
 
 const transformPayloadToDatasetLicense = (
-  licensePayload: LicensePayload
+  licensePayload: DatasetLicensePayload
 ): DatasetLicense | undefined => {
   if (!licensePayload) {
     return undefined
@@ -325,7 +341,7 @@ const transformPayloadText = (
   return keepRawFields ? text : transformHtmlToMarkdown(text)
 }
 
-const transformPayloadToDatasetMetadataBlocks = (
+export const transformPayloadToDatasetMetadataBlocks = (
   metadataBlocksPayload: MetadataBlocksPayload,
   keepRawFields: boolean
 ): DatasetMetadataBlocks => {

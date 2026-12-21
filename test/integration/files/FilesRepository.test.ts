@@ -29,7 +29,19 @@ import {
 } from '../../../src/datasets'
 import { FileModel } from '../../../src/files/domain/models/FileModel'
 import { FileCounts } from '../../../src/files/domain/models/FileCounts'
-import { FileDownloadSizeMode, WriteError } from '../../../src'
+import { FileCitationFormat } from '../../../src/files/domain/models/FileCitationFormat'
+import {
+  FileDownloadSizeMode,
+  WriteError,
+  VersionUpdateType,
+  deaccessionDataset,
+  restrictFile,
+  getDatasetFiles,
+  getMaxEmbargoDurationInMonths,
+  publishDataset,
+  updateFileMetadata
+} from '../../../src'
+import { createBuiltInUser } from '../../testHelpers/users/builtinUserApiHelper'
 import {
   deaccessionDatasetViaApi,
   publishDatasetViaApi,
@@ -656,6 +668,257 @@ describe('FilesRepository', () => {
     })
   })
 
+  describe('getFileCitationByFormat', () => {
+    describe('version-specific file citations', () => {
+      const alias = `citationVersion${Date.now()}`
+      const originalLabel = 'test-file-1.txt'
+      const draftLabel = 'renamed-citation-file.txt'
+      let dataset: CreatedDatasetIdentifiers
+      let fileId: number
+      let persistentId: string
+      let otherUserKey: string
+
+      const authenticate = (key?: string) => {
+        ApiConfig.init(TestConstants.TEST_API_URL, DataverseApiAuthMechanism.API_KEY, key)
+      }
+
+      beforeAll(async () => {
+        authenticate(process.env.TEST_API_KEY)
+        await createCollectionViaApi(alias)
+        await publishCollectionViaApi(alias)
+        dataset = await createDataset.execute(TestConstants.TEST_NEW_DATASET_DTO, alias)
+        await uploadFileViaApi(dataset.numericId, originalLabel)
+        const files = await getDatasetFiles.execute(dataset.numericId)
+        fileId = files.files[0].id
+        await registerFileViaApi(fileId)
+        persistentId = (await getDatasetFiles.execute(dataset.numericId)).files[0].persistentId
+        await publishDataset.execute(dataset.numericId, VersionUpdateType.MAJOR)
+        await waitForNoLocks(dataset.numericId)
+        await updateFileMetadata.execute(fileId, { label: draftLabel })
+        otherUserKey = await createBuiltInUser(`citationReader${Date.now()}`)
+      })
+
+      beforeEach(() => authenticate(process.env.TEST_API_KEY))
+      afterEach(() => authenticate(process.env.TEST_API_KEY))
+
+      afterAll(async () => {
+        authenticate(process.env.TEST_API_KEY)
+        if (dataset) await deletePublishedDatasetViaApi(dataset.persistentId)
+        await deleteCollectionViaApi(alias)
+      })
+
+      test('selects archived metadata and rejects a deaccessioned version', async () => {
+        const lifecycleDataset = await createDataset.execute(
+          TestConstants.TEST_NEW_DATASET_DTO,
+          alias
+        )
+        try {
+          await uploadFileViaApi(lifecycleDataset.numericId, originalLabel)
+          const lifecycleFileId = (await getDatasetFiles.execute(lifecycleDataset.numericId))
+            .files[0].id
+          await publishDataset.execute(lifecycleDataset.numericId, VersionUpdateType.MAJOR)
+          await waitForNoLocks(lifecycleDataset.numericId)
+          await updateFileMetadata.execute(lifecycleFileId, { label: draftLabel })
+          await publishDataset.execute(lifecycleDataset.numericId, VersionUpdateType.MINOR)
+          await waitForNoLocks(lifecycleDataset.numericId)
+          expect(
+            await sut.getFileCitationByFormat(lifecycleFileId, FileCitationFormat.ENDNOTE, '1.0')
+          ).toContain(`<custom1>${originalLabel}</custom1>`)
+          await deaccessionDataset.execute(lifecycleDataset.numericId, '1.0', {
+            deaccessionReason: 'Test version-specific citations'
+          })
+          await expect(
+            sut.getFileCitationByFormat(lifecycleFileId, FileCitationFormat.ENDNOTE, '1.0')
+          ).rejects.toThrow('[400] Dataset version not found: 1.0')
+        } finally {
+          await deletePublishedDatasetViaApi(lifecycleDataset.persistentId)
+        }
+      })
+
+      test.each([
+        { state: 'restricted', restricted: true, embargoed: false },
+        { state: 'embargoed', restricted: false, embargoed: true },
+        { state: 'embargoed and restricted', restricted: true, embargoed: true }
+      ])('requires file access for $state file citations', async ({ restricted, embargoed }) => {
+        const embargoSetting = '/admin/settings/:MaxEmbargoDurationInMonths'
+        let originalEmbargoDuration: number | undefined
+        let embargoSettingChanged = false
+        const restrictedDataset = await createDataset.execute(
+          TestConstants.TEST_NEW_DATASET_DTO,
+          alias
+        )
+        try {
+          await uploadFileViaApi(restrictedDataset.numericId, originalLabel)
+          const restrictedFileId = (await getDatasetFiles.execute(restrictedDataset.numericId))
+            .files[0].id
+          if (restricted) {
+            await restrictFile.execute(restrictedFileId, {
+              restrict: true,
+              enableAccessRequest: true
+            })
+          }
+          if (embargoed) {
+            try {
+              originalEmbargoDuration = await getMaxEmbargoDurationInMonths.execute()
+            } catch (error) {
+              if (!(error instanceof ReadError) || !error.message.includes('[404]')) throw error
+            }
+            await sut.doPut(embargoSetting, '1')
+            embargoSettingChanged = true
+            const dateAvailable = new Date()
+            dateAvailable.setUTCDate(dateAvailable.getUTCDate() + 7)
+            // No public SDK use case currently sets file embargoes.
+            await sut.doPost(
+              `/datasets/${restrictedDataset.numericId}/files/actions/:set-embargo`,
+              {
+                fileIds: [restrictedFileId],
+                dateAvailable: dateAvailable.toISOString().slice(0, 10),
+                reason: 'Test version-specific citations'
+              }
+            )
+          }
+          await publishDataset.execute(restrictedDataset.numericId, VersionUpdateType.MAJOR)
+          await waitForNoLocks(restrictedDataset.numericId)
+          expect(
+            await sut.getFileCitationByFormat(restrictedFileId, FileCitationFormat.ENDNOTE, '1.0')
+          ).toContain(`<custom1>${originalLabel}</custom1>`)
+          authenticate(otherUserKey)
+          await expect(
+            sut.getFileCitationByFormat(restrictedFileId, FileCitationFormat.ENDNOTE, '1.0')
+          ).rejects.toThrow(/\[403\]/)
+        } finally {
+          authenticate(process.env.TEST_API_KEY)
+          try {
+            await deletePublishedDatasetViaApi(restrictedDataset.persistentId)
+          } finally {
+            if (embargoSettingChanged) {
+              if (originalEmbargoDuration === undefined) {
+                await sut.doDelete(embargoSetting)
+              } else {
+                await sut.doPut(embargoSetting, String(originalEmbargoDuration))
+              }
+            }
+          }
+        }
+      })
+
+      describe.each(['numeric', 'persistent'])('%s identifier', (identifierType) => {
+        let identifier: number | string
+        beforeEach(() => {
+          identifier = identifierType === 'numeric' ? fileId : persistentId
+        })
+
+        test.each([
+          ['1.0', originalLabel],
+          [DatasetNotNumberedVersion.LATEST_PUBLISHED, originalLabel],
+          [DatasetNotNumberedVersion.DRAFT, draftLabel],
+          [DatasetNotNumberedVersion.LATEST, draftLabel]
+        ])('selects metadata for %s with authorized credentials', async (version, label) => {
+          const citation = await sut.getFileCitationByFormat(
+            identifier,
+            FileCitationFormat.ENDNOTE,
+            version
+          )
+          expect(citation).toContain(`<custom1>${label}</custom1>`)
+        })
+
+        test.each([
+          '1.0',
+          DatasetNotNumberedVersion.LATEST_PUBLISHED,
+          DatasetNotNumberedVersion.LATEST
+        ])('returns published metadata anonymously for %s', async (version) => {
+          authenticate()
+          const citation = await sut.getFileCitationByFormat(
+            identifier,
+            FileCitationFormat.ENDNOTE,
+            version
+          )
+          expect(citation).toContain(`<custom1>${originalLabel}</custom1>`)
+        })
+
+        test('rejects anonymous access to a draft', async () => {
+          authenticate()
+          await expect(
+            sut.getFileCitationByFormat(identifier, FileCitationFormat.ENDNOTE, ':draft')
+          ).rejects.toThrow(/\[401\]/)
+        })
+
+        test('rejects a real user without draft permissions', async () => {
+          authenticate(otherUserKey)
+          await expect(
+            sut.getFileCitationByFormat(identifier, FileCitationFormat.ENDNOTE, ':draft')
+          ).rejects.toThrow(/\[401\] The requested action is not permitted\./)
+        })
+
+        test.each(['666.0', 'invalid'])('rejects invalid dataset version %s', async (version) => {
+          await expect(
+            sut.getFileCitationByFormat(identifier, FileCitationFormat.ENDNOTE, version)
+          ).rejects.toThrow(/\[400\]/)
+        })
+      })
+    })
+
+    test('should return EndNote citation as XML', async () => {
+      const citation = await sut.getFileCitationByFormat(testFileId, FileCitationFormat.ENDNOTE)
+
+      expect(typeof citation).toBe('string')
+      expect(citation.trimStart()).toMatch(/^<\?xml/)
+    })
+
+    test('should return RIS citation as plain text', async () => {
+      const citation = await sut.getFileCitationByFormat(testFileId, FileCitationFormat.RIS)
+
+      expect(typeof citation).toBe('string')
+      // RIS records use TY (type) and ER (end of record) tags
+      expect(citation).toMatch(/TY\s+-/)
+      expect(citation).toMatch(/ER\s+-/)
+    })
+
+    test('should return BibTeX citation as plain text', async () => {
+      const citation = await sut.getFileCitationByFormat(testFileId, FileCitationFormat.BIBTEX)
+
+      expect(typeof citation).toBe('string')
+      // BibTeX entries start with @<entry-type>{
+      expect(citation.trimStart()).toMatch(/^@\w+\{/)
+    })
+
+    test('should return BibTeX citation when file is requested by persistent id', async () => {
+      expect(testFilePersistentId).toBeTruthy()
+
+      const citation = await sut.getFileCitationByFormat(
+        testFilePersistentId,
+        FileCitationFormat.BIBTEX
+      )
+
+      expect(typeof citation).toBe('string')
+      // BibTeX entries start with @<entry-type>{
+      expect(citation.trimStart()).toMatch(/^@\w+\{/)
+    })
+
+    test('should return CSL citation as JSON', async () => {
+      const citation = await sut.getFileCitationByFormat(testFileId, FileCitationFormat.CSL)
+
+      expect(typeof citation).toBe('string')
+      const parsed = JSON.parse(citation)
+      expect(typeof parsed).toBe('object')
+      expect(parsed).not.toBeNull()
+    })
+
+    test('should return Internal citation as HTML', async () => {
+      const citation = await sut.getFileCitationByFormat(testFileId, FileCitationFormat.INTERNAL)
+
+      expect(typeof citation).toBe('string')
+      // Internal HTML format includes anchor tags linking to the dataset
+      expect(citation).toMatch(/<a\s+href=/i)
+    })
+
+    test('should return error when file does not exist', async () => {
+      await expect(
+        sut.getFileCitationByFormat(nonExistentFiledId, FileCitationFormat.BIBTEX)
+      ).rejects.toThrow(ReadError)
+    })
+  })
+
   describe('getFileUploadDestination', () => {
     const testCollectionAlias = 'getFileUploadDestinationsTestCollection'
     let testDataset2Ids: CreatedDatasetIdentifiers
@@ -767,6 +1030,61 @@ describe('FilesRepository', () => {
         errorExpected
       )
     })
+
+    test('should throw error when using outdated sourceLastUpdateTime', async () => {
+      const newDatasetIds = await createDataset.execute(TestConstants.TEST_NEW_DATASET_DTO)
+      await uploadFileViaApi(newDatasetIds.numericId, testTextFile1Name)
+      const filesSubset = await sut.getDatasetFiles(
+        newDatasetIds.numericId,
+        latestDatasetVersionId,
+        false,
+        FileOrderCriteria.NAME_AZ
+      )
+      const fileId = filesSubset.files[0].id
+
+      await registerFileViaApi(fileId)
+
+      // Fetch file to obtain initial lastUpdateTime from returned model including dataset version
+      const fileInfo: FileModel = (await sut.getFile(
+        fileId,
+        DatasetNotNumberedVersion.LATEST,
+        false,
+        false
+      )) as FileModel
+
+      const lastUpdateTimeOne = fileInfo.lastUpdateTime
+
+      // Wait for 2 seconds
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+
+      // First update using correct lastUpdateTime should succeed
+      await sut.updateFileMetadata(fileId, { description: 'First update desc.' }, lastUpdateTimeOne)
+
+      // Refetch to get new lastUpdateTime
+      const fileInfoAfterFirstUpdate: FileModel = (await sut.getFile(
+        fileId,
+        DatasetNotNumberedVersion.LATEST,
+        false,
+        false
+      )) as FileModel
+
+      const lastUpdateTimeTwo = fileInfoAfterFirstUpdate.lastUpdateTime
+
+      expect(lastUpdateTimeTwo).not.toBe(lastUpdateTimeOne)
+
+      // Wait for 2 seconds
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+
+      // Second update using stale lastUpdateTimeOne should fail
+      const expectedError = new WriteError(
+        `[400] Internal version timestamp ${lastUpdateTimeOne} is outdated`
+      )
+      await expect(
+        sut.updateFileMetadata(fileId, { description: 'Second update attempt.' }, lastUpdateTimeOne)
+      ).rejects.toThrow(expectedError)
+
+      await deletePublishedDatasetViaApi(newDatasetIds.persistentId)
+    })
   })
 
   describe('updateFileTabularTags', () => {
@@ -870,11 +1188,14 @@ describe('FilesRepository', () => {
         contributors: 'Dataverse Admin',
         datafileId: testFile.id,
         persistentId: testFile.persistentId,
+        publishedDate: '',
+        versionNote: undefined,
         fileDifferenceSummary: { file: 'Added' }
       }
 
-      expect(actual).toHaveLength(1)
-      expect(actual[0]).toEqual(fileSummmaries)
+      expect(actual.summaries).toHaveLength(1)
+      expect(actual.totalCount).toBe(1)
+      expect(actual.summaries[0]).toEqual(fileSummmaries)
       deleteUnpublishedDatasetViaApi(fileTestDatasetIds.numericId)
     })
 
@@ -898,7 +1219,7 @@ describe('FilesRepository', () => {
 
       const publishedFileVersionSummmaries: FileVersionSummaryInfo = {
         datasetVersion: '1.0',
-        publishedDate: publishedFileVersionSummariesActual[0].publishedDate,
+        publishedDate: publishedFileVersionSummariesActual.summaries[0].publishedDate,
         versionState: DatasetVersionState.RELEASED,
         contributors: 'Dataverse Admin',
         datafileId: testFile.id,
@@ -906,8 +1227,11 @@ describe('FilesRepository', () => {
         fileDifferenceSummary: { file: 'Added' }
       }
 
-      expect(publishedFileVersionSummariesActual).toHaveLength(1)
-      expect(publishedFileVersionSummariesActual[0]).toEqual(publishedFileVersionSummmaries)
+      expect(publishedFileVersionSummariesActual.summaries).toHaveLength(1)
+      expect(publishedFileVersionSummariesActual.totalCount).toBe(1)
+      expect(publishedFileVersionSummariesActual.summaries[0]).toEqual(
+        publishedFileVersionSummmaries
+      )
 
       await deaccessionDatasetViaApi(fileTestDatasetIds.numericId, '1.0').catch(() => {
         throw new Error('Error while deaccessioning test Dataset')
@@ -917,7 +1241,7 @@ describe('FilesRepository', () => {
 
       const fileSummmaries: FileVersionSummaryInfo = {
         datasetVersion: '1.0',
-        publishedDate: publishedFileVersionSummariesActual[0].publishedDate,
+        publishedDate: publishedFileVersionSummariesActual.summaries[0].publishedDate,
         versionState: DatasetVersionState.DEACCESSIONED,
         contributors: 'Dataverse Admin',
         datafileId: testFile.id,
@@ -928,8 +1252,9 @@ describe('FilesRepository', () => {
         }
       }
 
-      expect(actual).toHaveLength(1)
-      expect(actual[0]).toEqual(fileSummmaries)
+      expect(actual.summaries).toHaveLength(1)
+      expect(actual.totalCount).toBe(1)
+      expect(actual.summaries[0]).toEqual(fileSummmaries)
       deletePublishedDatasetViaApi(fileTestDatasetIds.persistentId)
     })
 
@@ -951,7 +1276,8 @@ describe('FilesRepository', () => {
       const testFile = datasetFiles.files[0]
       const actual = await sut.getFileVersionSummaries(testFile.id)
 
-      expect(actual).toHaveLength(1)
+      expect(actual.summaries).toHaveLength(1)
+      expect(actual.totalCount).toBe(1)
 
       await sut.updateFileMetadata(testFile.id, {
         description: 'My description test.',
@@ -967,7 +1293,7 @@ describe('FilesRepository', () => {
         contributors: 'Dataverse Admin',
         datafileId: testFile.id,
         persistentId: testFile.persistentId,
-        publishedDate: actual[0].publishedDate,
+        publishedDate: '',
         versionNote: undefined,
         fileDifferenceSummary: {
           fileMetadata: [
@@ -987,10 +1313,67 @@ describe('FilesRepository', () => {
         }
       }
 
-      expect(updatedFileVersionSummariesActual).toHaveLength(2)
-      expect(updatedFileVersionSummariesActual[0]).toEqual(updatedFileVersionSummaries)
+      expect(updatedFileVersionSummariesActual.summaries).toHaveLength(2)
+      expect(updatedFileVersionSummariesActual.totalCount).toBe(2)
+      expect(updatedFileVersionSummariesActual.summaries[0]).toEqual(updatedFileVersionSummaries)
       deletePublishedDatasetViaApi(fileTestDatasetIds.persistentId)
     })
+
+    test('should return file version summaries with pagination', async () => {
+      // Create a new dataset and upload a file
+      const paginationTestDatasetIds = await createDataset.execute(
+        TestConstants.TEST_NEW_DATASET_DTO
+      )
+      await uploadFileViaApi(paginationTestDatasetIds.numericId, testTextFile1Name)
+
+      // Publish initial version (creates version 1.0)
+      await publishDatasetViaApi(paginationTestDatasetIds.numericId)
+      await waitForNoLocks(paginationTestDatasetIds.numericId, 10)
+
+      // Get the file ID
+      const datasetFiles = await sut.getDatasetFiles(
+        paginationTestDatasetIds.numericId,
+        latestDatasetVersionId,
+        false,
+        FileOrderCriteria.NAME_AZ
+      )
+      const paginationTestFile = datasetFiles.files[0]
+
+      for (let i = 1; i <= 21; i++) {
+        await sut.updateFileMetadata(paginationTestFile.id, {
+          description: `File description update ${i}`,
+          label: `updated-file-${i}.txt`
+        })
+
+        await publishDatasetViaApi(paginationTestDatasetIds.numericId)
+        await waitForNoLocks(paginationTestDatasetIds.numericId, 10)
+      }
+
+      const firstPage = await sut.getFileVersionSummaries(paginationTestFile.id, 5, 0)
+
+      expect(firstPage.summaries.length).toBe(5)
+      expect(firstPage.totalCount).toBe(22)
+      expect(firstPage.summaries[0].datasetVersion).toBe('22.0')
+      expect(firstPage.summaries[4].datasetVersion).toBe('18.0')
+
+      const secondPage = await sut.getFileVersionSummaries(paginationTestFile.id, 5, 5)
+      expect(secondPage.summaries.length).toBe(5)
+      expect(secondPage.totalCount).toBe(22)
+      expect(secondPage.summaries[0].datasetVersion).toBe('17.0')
+      expect(secondPage.summaries[4].datasetVersion).toBe('13.0')
+
+      const thirdPage = await sut.getFileVersionSummaries(paginationTestFile.id, 5, 10)
+      expect(thirdPage.summaries.length).toBe(5)
+      expect(thirdPage.totalCount).toBe(22)
+      expect(thirdPage.summaries[0].datasetVersion).toBe('12.0')
+      expect(thirdPage.summaries[4].datasetVersion).toBe('8.0')
+
+      const allVersions = await sut.getFileVersionSummaries(paginationTestFile.id)
+      expect(allVersions.summaries.length).toBe(22)
+      expect(allVersions.totalCount).toBe(22)
+
+      await deletePublishedDatasetViaApi(paginationTestDatasetIds.persistentId)
+    }, 180000)
 
     test('should return error when file does not exist', async () => {
       const expectedError = new ReadError(`[404] File with ID ${nonExistentFiledId} not found.`)
@@ -1361,9 +1744,7 @@ describe('FilesRepository', () => {
 
       await setFileToRestricted(datasetFiles.files[0].id)
 
-      const expectedError = new WriteError(
-        `[400] Problem trying to update restriction status on ${testTextFile1Name}: File ${testTextFile1Name} is already restricted`
-      )
+      const expectedError = new WriteError('[400] Unable to update file restriction settings.')
 
       await expect(setFileToRestricted(datasetFiles.files[0].id)).rejects.toThrow(expectedError)
 
@@ -1381,9 +1762,7 @@ describe('FilesRepository', () => {
         FileOrderCriteria.NAME_AZ
       )
 
-      const expectedError = new WriteError(
-        `[400] Problem trying to update restriction status on ${testTextFile1Name}: File ${testTextFile1Name} is already unrestricted`
-      )
+      const expectedError = new WriteError('[400] Unable to update file restriction settings.')
 
       await expect(setFileToUnrestricted(datasetFiles.files[0].id)).rejects.toThrow(expectedError)
 

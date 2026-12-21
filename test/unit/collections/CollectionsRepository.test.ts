@@ -16,7 +16,13 @@ import {
 } from '../../testHelpers/collections/collectionHelper'
 import { TestConstants } from '../../testHelpers/TestConstants'
 import { ReadError, WriteError } from '../../../src'
-import { ROOT_COLLECTION_ID } from '../../../src/collections/domain/models/Collection'
+import {
+  ROOT_COLLECTION_ID,
+  CollectionTheme
+} from '../../../src/collections/domain/models/Collection'
+import { CollectionThemePayload } from '../../../src/collections/infra/repositories/transformers/CollectionPayload'
+import { AllowedStorageDrivers } from '../../../src/collections/domain/models/AllowedStorageDrivers'
+import { StorageDriver } from '../../../src/core/domain/models/StorageDriver'
 import {
   createCollectionUserPermissionsModel,
   createCollectionUserPermissionsPayload
@@ -42,13 +48,62 @@ import {
   OrderType,
   SortType
 } from '../../../src/collections/domain/models/CollectionSearchCriteria'
+import { RoleAlias } from '../../../src/roles/domain/models/RoleAlias'
 
 describe('CollectionsRepository', () => {
   const sut: CollectionsRepository = new CollectionsRepository()
+  const testStorageDriver: StorageDriver = {
+    name: 'local',
+    type: 'filesystem',
+    label: 'Local Storage',
+    directUpload: true,
+    directDownload: true,
+    uploadOutOfBand: false
+  }
+  const testStorageDriverResponse = {
+    data: {
+      status: 'OK',
+      data: testStorageDriver
+    }
+  }
+  const testStorageDriverList: AllowedStorageDrivers = {
+    Filesystem: 'file1',
+    LocalStack: 'localstack1'
+  }
+  const testStorageDriverListResponse = {
+    data: {
+      status: 'OK',
+      data: testStorageDriverList
+    }
+  }
+  const testStorageDriverMessageResponse = {
+    data: {
+      status: 'OK',
+      data: {
+        message: 'Storage set to: local/Local Storage'
+      }
+    }
+  }
+  const testDeleteStorageDriverMessageResponse = {
+    data: {
+      status: 'OK',
+      data: {
+        message: 'Storage driver cleared. Falling back to default: local'
+      }
+    }
+  }
   const testCollectionSuccessfulResponse = {
     data: {
       status: 'OK',
       data: createCollectionPayload()
+    }
+  }
+  const testSetDefaultContributorRoleResponse = {
+    data: {
+      status: 'OK',
+      data: {
+        message: 'Default contributor role has been set'
+      }
     }
   }
   const testCollectionModel = createCollectionModel()
@@ -95,6 +150,31 @@ describe('CollectionsRepository', () => {
         expect(error).toBeInstanceOf(Error)
       })
     })
+
+    describe('with theme', () => {
+      test('should return Collection with theme when providing a numeric id and the collection has a theme with only some fields', async () => {
+        const testThemePayload: CollectionThemePayload = {
+          id: 1
+        }
+        const testCollectionPayload = createCollectionPayload(testThemePayload)
+        const testThemeModel: CollectionTheme = {
+          id: 1
+        }
+        const testCollectionModelWithTheme = createCollectionModel(testThemeModel)
+
+        jest.spyOn(axios, 'get').mockResolvedValue({
+          data: {
+            status: 'OK',
+            data: testCollectionPayload
+          }
+        })
+
+        const actual = await sut.getCollection(testCollectionModel.id)
+
+        expect(actual).toStrictEqual(testCollectionModelWithTheme)
+      })
+    })
+
     describe('by alias id', () => {
       test('should return a Collection when providing the Collection alias is successful', async () => {
         jest.spyOn(axios, 'get').mockResolvedValue(testCollectionSuccessfulResponse)
@@ -141,6 +221,130 @@ describe('CollectionsRepository', () => {
         expect(axios.get).toHaveBeenCalledWith(expectedApiEndpoint, expectedRequestConfigApiKey)
         expect(error).toBeInstanceOf(Error)
       })
+    })
+  })
+
+  describe('getCollectionStorageDriver', () => {
+    test('should return collection storage driver when request is successful', async () => {
+      jest.spyOn(axios, 'get').mockResolvedValue(testStorageDriverResponse)
+      const expectedApiEndpoint = `${TestConstants.TEST_API_URL}/dataverses/test-collection/storageDriver`
+      const expectedRequestConfigApiKey = {
+        params: {
+          getEffective: true
+        },
+        headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY.headers
+      }
+
+      const actual = await sut.getCollectionStorageDriver('test-collection')
+
+      expect(axios.get).toHaveBeenCalledWith(expectedApiEndpoint, expectedRequestConfigApiKey)
+      expect(actual).toStrictEqual(testStorageDriver)
+    })
+
+    test('should include getEffective query param when requested', async () => {
+      jest.spyOn(axios, 'get').mockResolvedValue(testStorageDriverResponse)
+      const expectedApiEndpoint = `${TestConstants.TEST_API_URL}/dataverses/test-collection/storageDriver`
+      const expectedRequestConfigApiKey = {
+        params: {
+          getEffective: true
+        },
+        headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY.headers
+      }
+
+      await sut.getCollectionStorageDriver('test-collection', true)
+
+      expect(axios.get).toHaveBeenCalledWith(expectedApiEndpoint, expectedRequestConfigApiKey)
+    })
+
+    test('should return error on repository read error', async () => {
+      jest.spyOn(axios, 'get').mockRejectedValue(TestConstants.TEST_ERROR_RESPONSE)
+      let error = undefined as unknown as ReadError
+
+      await sut.getCollectionStorageDriver('test-collection').catch((e) => (error = e))
+
+      expect(error).toBeInstanceOf(Error)
+    })
+  })
+
+  describe('setCollectionStorageDriver', () => {
+    test('should call the API with a plain text request payload', async () => {
+      jest.spyOn(axios, 'put').mockResolvedValue(testStorageDriverMessageResponse)
+      const expectedApiEndpoint = `${TestConstants.TEST_API_URL}/dataverses/test-collection/storageDriver`
+      const expectedRequestConfigApiKey = {
+        params: {},
+        headers: {
+          'Content-Type': 'text/plain',
+          'X-Dataverse-Key': TestConstants.TEST_DUMMY_API_KEY
+        }
+      }
+
+      const actual = await sut.setCollectionStorageDriver('test-collection', 'Local Storage')
+
+      expect(axios.put).toHaveBeenCalledWith(
+        expectedApiEndpoint,
+        'Local Storage',
+        expectedRequestConfigApiKey
+      )
+      expect(actual).toBe('Storage set to: local/Local Storage')
+    })
+
+    test('should return error result on error response', async () => {
+      jest.spyOn(axios, 'put').mockRejectedValue(TestConstants.TEST_ERROR_RESPONSE)
+      let error = undefined as unknown as WriteError
+
+      await sut
+        .setCollectionStorageDriver('test-collection', 'Local Storage')
+        .catch((e) => (error = e))
+
+      expect(error).toBeInstanceOf(Error)
+    })
+  })
+
+  describe('deleteCollectionStorageDriver', () => {
+    test('should delete collection storage driver when request is successful', async () => {
+      jest.spyOn(axios, 'delete').mockResolvedValue(testDeleteStorageDriverMessageResponse)
+      const expectedApiEndpoint = `${TestConstants.TEST_API_URL}/dataverses/test-collection/storageDriver`
+
+      const actual = await sut.deleteCollectionStorageDriver('test-collection')
+
+      expect(axios.delete).toHaveBeenCalledWith(
+        expectedApiEndpoint,
+        TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+      )
+      expect(actual).toBe('Storage driver cleared. Falling back to default: local')
+    })
+
+    test('should return error result on error response', async () => {
+      jest.spyOn(axios, 'delete').mockRejectedValue(TestConstants.TEST_ERROR_RESPONSE)
+      let error = undefined as unknown as WriteError
+
+      await sut.deleteCollectionStorageDriver('test-collection').catch((e) => (error = e))
+
+      expect(error).toBeInstanceOf(Error)
+    })
+  })
+
+  describe('getAllowedCollectionStorageDrivers', () => {
+    test('should return allowed collection storage drivers when request is successful', async () => {
+      jest.spyOn(axios, 'get').mockResolvedValue(testStorageDriverListResponse)
+      const expectedApiEndpoint = `${TestConstants.TEST_API_URL}/dataverses/test-collection/allowedStorageDrivers`
+
+      const actual = await sut.getAllowedCollectionStorageDrivers('test-collection')
+
+      expect(axios.get).toHaveBeenCalledWith(
+        expectedApiEndpoint,
+        TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+      )
+      expect(actual).toStrictEqual(testStorageDriverList)
+    })
+
+    test('should return error on repository read error', async () => {
+      jest.spyOn(axios, 'get').mockRejectedValue(TestConstants.TEST_ERROR_RESPONSE)
+      let error = undefined as unknown as ReadError
+
+      await sut.getAllowedCollectionStorageDrivers('test-collection').catch((e) => (error = e))
+
+      expect(error).toBeInstanceOf(Error)
     })
   })
 
@@ -567,6 +771,55 @@ describe('CollectionsRepository', () => {
     })
   })
 
+  describe('getCollectionsForLinking', () => {
+    test('should call dataverse variant with numeric id and search term', async () => {
+      const payload = {
+        data: {
+          status: 'OK',
+          data: [
+            { id: 1, alias: 'dv1', name: 'DV 1' },
+            { id: 2, alias: 'dv2', name: 'DV 2' }
+          ]
+        }
+      }
+      jest.spyOn(axios, 'get').mockResolvedValue(payload)
+
+      const actual = await sut.getCollectionsForLinking('collection', 99, 'abc', false)
+      const expectedEndpoint = `${TestConstants.TEST_API_URL}/dataverses/99/dataverse/linkingDataverses`
+      const expectedParams = new URLSearchParams({ searchTerm: 'abc' })
+      const expectedConfig = {
+        params: expectedParams,
+        headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY.headers
+      }
+      expect(axios.get).toHaveBeenCalledWith(expectedEndpoint, expectedConfig)
+      expect(actual).toEqual([
+        { id: 1, alias: 'dv1', displayName: 'DV 1' },
+        { id: 2, alias: 'dv2', displayName: 'DV 2' }
+      ])
+    })
+
+    test('should call dataset variant using persistentId and map results', async () => {
+      const payload = {
+        data: {
+          status: 'OK',
+          data: [{ id: 3, alias: 'dv3', name: 'DV 3' }]
+        }
+      }
+      jest.spyOn(axios, 'get').mockResolvedValue(payload)
+
+      const pid = 'doi:10.5072/FK2/J8SJZB'
+      const actual = await sut.getCollectionsForLinking('dataset', pid, '', false)
+      const expectedEndpoint = `${TestConstants.TEST_API_URL}/dataverses/:persistentId/dataset/linkingDataverses`
+      const expectedParams = new URLSearchParams({ persistentId: pid })
+      const expectedConfig = {
+        params: expectedParams,
+        headers: TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY.headers
+      }
+      expect(axios.get).toHaveBeenCalledWith(expectedEndpoint, expectedConfig)
+      expect(actual).toEqual([{ id: 3, alias: 'dv3', displayName: 'DV 3' }])
+    })
+  })
+
   describe('deleteCollection', () => {
     const deleteTestCollectionAlias = 'deleteCollection-unit-test'
     const deleteTestCollectionId = 123
@@ -647,6 +900,34 @@ describe('CollectionsRepository', () => {
         )
         expect(error).toBeInstanceOf(WriteError)
       })
+    })
+  })
+
+  describe('setDefaultContributorRole', () => {
+    const testRoleAlias = RoleAlias.CURATOR
+
+    test('should call the API', async () => {
+      jest.spyOn(axios, 'put').mockResolvedValue(testSetDefaultContributorRoleResponse)
+      const expectedApiEndpoint = `${TestConstants.TEST_API_URL}/dataverses/test-collection/defaultContributorRole/${testRoleAlias}`
+
+      await sut.setDefaultContributorRole('test-collection', testRoleAlias)
+
+      expect(axios.put).toHaveBeenCalledWith(
+        expectedApiEndpoint,
+        '{}',
+        TestConstants.TEST_EXPECTED_AUTHENTICATED_REQUEST_CONFIG_API_KEY
+      )
+    })
+
+    test('should return error result on error response', async () => {
+      jest.spyOn(axios, 'put').mockRejectedValue(TestConstants.TEST_ERROR_RESPONSE)
+      let error = undefined as unknown as WriteError
+
+      await sut
+        .setDefaultContributorRole('test-collection', testRoleAlias)
+        .catch((e) => (error = e))
+
+      expect(error).toBeInstanceOf(Error)
     })
   })
 })
