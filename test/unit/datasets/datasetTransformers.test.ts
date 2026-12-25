@@ -1,10 +1,14 @@
 import {
   createDatasetMetadataBlockModel,
   createDatasetDTO,
+  createDatasetVersionPayload,
   createNewDatasetRequestPayload
 } from '../../testHelpers/datasets/datasetHelper'
 import { createDatasetLicenseModel } from '../../testHelpers/datasets/datasetHelper'
-import { transformDatasetModelToNewDatasetRequestPayload } from '../../../src/datasets/infra/repositories/transformers/datasetTransformers'
+import {
+  transformDatasetModelToNewDatasetRequestPayload,
+  transformVersionPayloadToDataset
+} from '../../../src/datasets/infra/repositories/transformers/datasetTransformers'
 
 describe('transformNewDatasetModelToRequestPayload', () => {
   test('should correctly transform a new dataset model to a new dataset request payload', async () => {
@@ -65,5 +69,23 @@ describe('transformNewDatasetModelToRequestPayload', () => {
     const actual = transformDatasetModelToNewDatasetRequestPayload(testDataset, testMetadataBlocks)
 
     expect(actual).toEqual({ ...createNewDatasetRequestPayload(), templateId: 3 })
+  })
+})
+
+describe('transformVersionPayloadToDataset', () => {
+  test('should convert releaseTime to a Date when present', () => {
+    const versionPayload = createDatasetVersionPayload()
+    const dataset = transformVersionPayloadToDataset(versionPayload, false)
+
+    expect(dataset.versionInfo.releaseTime).toEqual(new Date(versionPayload.releaseTime as string))
+    expect(dataset.versionInfo.lastUpdateTime).toBe(versionPayload.lastUpdateTime)
+  })
+
+  test('should leave releaseTime undefined when absent instead of returning an Invalid Date', () => {
+    const versionPayload = { ...createDatasetVersionPayload(), releaseTime: undefined }
+    const dataset = transformVersionPayloadToDataset(versionPayload, false)
+
+    expect(dataset.versionInfo.releaseTime).toBeUndefined()
+    expect(dataset.versionInfo.lastUpdateTime).toBe(versionPayload.lastUpdateTime)
   })
 })

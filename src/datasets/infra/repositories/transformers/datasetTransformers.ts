@@ -238,7 +238,7 @@ export const transformVersionPayloadToDataset = (
       state: versionPayload.versionState as DatasetVersionState,
       createTime: new Date(versionPayload.createTime),
       lastUpdateTime: versionPayload.lastUpdateTime,
-      releaseTime: new Date(versionPayload.releaseTime),
+      releaseTime: versionPayload.releaseTime ? new Date(versionPayload.releaseTime) : undefined,
       deaccessionNote: versionPayload.deaccessionNote
     },
     termsOfUse: {
