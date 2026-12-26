@@ -396,6 +396,7 @@ describe('DatasetsRepository', () => {
           false
         )
         expect(actual.id).toBe(testDatasetIds.numericId)
+        expect(actual.versionInfo.releaseTime).toBeUndefined()
       })
 
       test('should return dataset when it is deaccessioned and includeDeaccessioned param is set', async () => {
@@ -411,6 +412,8 @@ describe('DatasetsRepository', () => {
         )
 
         expect(actual.id).toBe(testDatasetIds.numericId)
+        expect(actual.versionInfo.releaseTime).toBeInstanceOf(Date)
+        expect(Number.isNaN(actual.versionInfo.releaseTime?.getTime())).toBe(false)
       })
 
       test('should return dataset when it is deaccessioned, includeDeaccessioned param is set, and user is unauthenticated', async () => {

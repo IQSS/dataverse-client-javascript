@@ -14,6 +14,8 @@ This changelog follows the principles of [Keep a Changelog](https://keepachangel
 
 ### Fixed
 
+- Datasets: Return `undefined` instead of an `Invalid Date` for `versionInfo.releaseTime` when `releaseTime` is omitted in the API payload (such as on unpublished datasets).
+
 ### Removed
 
 ## [v2.4.0] -- 2026-12-07
