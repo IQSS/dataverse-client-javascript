@@ -96,7 +96,10 @@ export class AccessRepository extends ApiRepository implements IAccessRepository
     const responseData = await this.parseResponseBody(response)
 
     if (!response.ok) {
-      throw new WriteError(this.buildFetchErrorMessage(response.status, responseData))
+      throw new WriteError(
+        this.buildFetchErrorMessage(response.status, responseData),
+        response.status
+      )
     }
 
     return this.getSignedUrlOrThrow(responseData)

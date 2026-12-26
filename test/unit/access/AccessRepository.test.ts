@@ -116,5 +116,66 @@ describe('AccessRepository', () => {
     await expect(sut.submitGuestbookForDatasetDownload(123, guestbookResponse)).rejects.toThrow(
       new WriteError('Missing signedUrl in access download response.')
     )
+
+    let missingUrlError: WriteError | undefined
+    await sut
+      .submitGuestbookForDatasetDownload(123, guestbookResponse)
+      .catch((error: WriteError) => (missingUrlError = error))
+    expect(missingUrlError).toBeInstanceOf(WriteError)
+    expect(missingUrlError?.statusCode).toBeUndefined()
+  })
+
+  test('throws WriteError with statusCode for non-ok fetch response', async () => {
+    ApiConfig.init(
+      TestConstants.TEST_API_URL,
+      DataverseApiAuthMechanism.BEARER_TOKEN,
+      undefined,
+      TestConstants.TEST_BEARER_TOKEN_LOCAL_STORAGE_KEY
+    )
+
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: jest.fn().mockResolvedValue({
+        message: 'Forbidden'
+      })
+    } as unknown as Response)
+
+    global.fetch = fetchMock as typeof fetch
+
+    let caught: WriteError | undefined
+    await sut
+      .submitGuestbookForDatasetDownload(123, guestbookResponse)
+      .catch((error: WriteError) => (caught = error))
+
+    expect(caught).toBeInstanceOf(WriteError)
+    expect(caught?.statusCode).toBe(403)
+    expect(caught?.message).toBe(
+      'There was an error when writing the resource. Reason was: [403] Forbidden'
+    )
+  })
+
+  test('throws WriteError without statusCode on fetch network failure', async () => {
+    ApiConfig.init(
+      TestConstants.TEST_API_URL,
+      DataverseApiAuthMechanism.BEARER_TOKEN,
+      undefined,
+      TestConstants.TEST_BEARER_TOKEN_LOCAL_STORAGE_KEY
+    )
+
+    const fetchMock = jest.fn().mockRejectedValue(new Error('Network failure'))
+    global.fetch = fetchMock as typeof fetch
+
+    let caught: WriteError | undefined
+    await sut
+      .submitGuestbookForDatasetDownload(123, guestbookResponse)
+      .catch((error: WriteError) => (caught = error))
+
+    expect(caught).toBeInstanceOf(WriteError)
+    expect(caught?.statusCode).toBeUndefined()
+    expect(caught?.message).toBe(
+      'There was an error when writing the resource. Reason was: Network failure'
+    )
   })
 })

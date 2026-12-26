@@ -14,7 +14,7 @@ export abstract class ApiRepository {
       .get(buildRequestUrl(apiEndpoint), buildRequestConfig(authRequired, queryParams))
       .then((response) => response)
       .catch((error) => {
-        throw new ReadError(this.buildErrorMessage(error))
+        throw new ReadError(this.buildErrorMessage(error), this.getErrorStatusCode(error))
       })
   }
 
@@ -31,7 +31,7 @@ export abstract class ApiRepository {
       if (axios.isAxiosError(error) && error.response?.status === 404) {
         return undefined
       }
-      throw new ReadError(this.buildErrorMessage(error))
+      throw new ReadError(this.buildErrorMessage(error), this.getErrorStatusCode(error))
     }
   }
 
@@ -58,7 +58,7 @@ export abstract class ApiRepository {
       .delete(buildRequestUrl(apiEndpoint), buildRequestConfig(true, queryParams))
       .then((response) => response)
       .catch((error) => {
-        throw new WriteError(this.buildErrorMessage(error))
+        throw new WriteError(this.buildErrorMessage(error), this.getErrorStatusCode(error))
       })
   }
 
@@ -74,6 +74,12 @@ export abstract class ApiRepository {
       : typeof resourceId === 'string'
       ? `/${resourceName}/:persistentId${operationSegment}?persistentId=${resourceId}`
       : `/${resourceName}${operationSegment}`
+  }
+
+  // eslint-disable-next-line  @typescript-eslint/no-explicit-any
+  private getErrorStatusCode(error: any): number | undefined {
+    const status = error?.response?.status
+    return typeof status === 'number' ? status : undefined
   }
 
   // eslint-disable-next-line  @typescript-eslint/no-explicit-any
@@ -115,7 +121,7 @@ export abstract class ApiRepository {
       const response = await axios[method](requestUrl, requestData, requestConfig)
       return response
     } catch (error) {
-      throw new WriteError(this.buildErrorMessage(error))
+      throw new WriteError(this.buildErrorMessage(error), this.getErrorStatusCode(error))
     }
   }
 }
