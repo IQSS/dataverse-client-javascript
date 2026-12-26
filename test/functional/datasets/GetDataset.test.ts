@@ -56,6 +56,7 @@ describe('execute', () => {
     const dataset = await getDataset.execute(createdDatasetIdentifiers.numericId)
     expect(dataset).not.toBeNull()
     expect(dataset.id).toBe(createdDatasetIdentifiers.numericId)
+    expect(dataset.versionInfo.releaseTime).toBeUndefined()
 
     await deleteUnpublishedDatasetViaApi(createdDatasetIdentifiers.numericId)
   })

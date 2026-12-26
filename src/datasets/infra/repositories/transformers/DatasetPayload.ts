@@ -11,7 +11,7 @@ export interface DatasetPayload {
   versionState: string
   createTime: string
   lastUpdateTime: string
-  releaseTime: string
+  releaseTime?: string
   metadataBlocks: MetadataBlocksPayload
   license?: DatasetLicensePayload
   alternativePersistentId?: string
