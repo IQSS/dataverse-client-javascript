@@ -15,6 +15,17 @@ export class DataverseInfoRepository extends ApiRepository implements IDataverse
       })
   }
 
+  public async getTotalDownloadCount(collectionAlias?: string): Promise<number> {
+    const endpoint = this.buildApiEndpoint(this.infoResourceName, 'metrics/downloads')
+    const params = collectionAlias === undefined ? {} : { parentAlias: collectionAlias }
+    const response: AxiosResponse<{ data: { count: number } }> = await this.doGet(
+      endpoint,
+      false,
+      params
+    )
+    return response.data.data.count
+  }
+
   public async getZipDownloadLimit(): Promise<number> {
     return this.doGet(this.buildApiEndpoint(this.infoResourceName, `zipDownloadLimit`))
       .then((response) => parseInt(response.data.data))

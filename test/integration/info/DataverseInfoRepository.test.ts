@@ -31,6 +31,20 @@ describe('DataverseInfoRepository', () => {
     })
   })
 
+  describe('getTotalDownloadCount', () => {
+    test('returns a nonnegative integer for the installation', async () => {
+      const total = await sut.getTotalDownloadCount()
+      expect(Number.isInteger(total)).toBe(true)
+      expect(total).toBeGreaterThanOrEqual(0)
+    })
+
+    test('a missing collection returns 404 instead of the installation total', async () => {
+      await expect(sut.getTotalDownloadCount('missing-download-metrics-528')).rejects.toThrow(
+        /\[404\]/
+      )
+    })
+  })
+
   describe('getZipDownloadLimit', () => {
     test('should return zip download limit', async () => {
       const actual = await sut.getZipDownloadLimit()

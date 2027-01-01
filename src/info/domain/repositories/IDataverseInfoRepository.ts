@@ -3,6 +3,7 @@ import { DataverseVersion } from '../models/DataverseVersion'
 
 export interface IDataverseInfoRepository {
   getDataverseVersion(): Promise<DataverseVersion>
+  getTotalDownloadCount(collectionAlias?: string): Promise<number>
   getZipDownloadLimit(): Promise<number>
   getMaxEmbargoDurationInMonths(): Promise<number>
   getApplicationTermsOfUse(lang?: string): Promise<string>

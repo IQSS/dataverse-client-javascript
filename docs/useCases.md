@@ -131,6 +131,7 @@ The different use cases currently available in the package are classified below,
 - [Info](#Info)
   - [Get Dataverse Backend Version](#get-dataverse-backend-version)
   - [Get Maximum Embargo Duration In Months](#get-maximum-embargo-duration-in-months)
+  - [Get Total Download Count](#get-total-download-count)
   - [Get ZIP Download Limit](#get-zip-download-limit)
   - [Get Application Terms of Use](#get-application-terms-of-use)
   - [Get Available Dataset Metadata Export Formats](#get-available-dataset-metadata-export-formats)
@@ -3146,6 +3147,23 @@ getMaxEmbargoDurationInMonths.execute().then((months: number) => {
 ```
 
 _See [use case](../src/info/domain/useCases/GetMaxEmbargoDurationInMonths.ts) implementation_.
+
+#### Get Total Download Count
+
+Omit the alias to get the installation total. Pass a published collection's alias to include downloads from that collection and its descendants.
+
+Dataverse caches counts, so recent downloads may take time to appear. Check that a collection is published before displaying its count. For an unpublished collection, Dataverse ignores the alias and returns the installation total.
+
+##### Example call:
+
+```typescript
+import { getTotalDownloadCount } from '@iqss/dataverse-client-javascript'
+
+const installationTotal = await getTotalDownloadCount.execute()
+const collectionTotal = await getTotalDownloadCount.execute('archive')
+```
+
+_See [use case](../src/info/domain/useCases/GetTotalDownloadCount.ts) implementation_.
 
 #### Get ZIP Download Limit
 

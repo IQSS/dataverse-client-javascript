@@ -1,5 +1,6 @@
 import { DataverseInfoRepository } from './infra/repositories/DataverseInfoRepository'
 import { GetDataverseVersion } from './domain/useCases/GetDataverseVersion'
+import { GetTotalDownloadCount } from './domain/useCases/GetTotalDownloadCount'
 import { GetZipDownloadLimit } from './domain/useCases/GetZipDownloadLimit'
 import { GetMaxEmbargoDurationInMonths } from './domain/useCases/GetMaxEmbargoDurationInMonths'
 import { GetApplicationTermsOfUse } from './domain/useCases/GetApplicationTermsOfUse'
@@ -10,6 +11,7 @@ import { GetPublishDatasetDisclaimerText } from './domain/useCases/GetPublishDat
 const dataverseInfoRepository = new DataverseInfoRepository()
 
 const getDataverseVersion = new GetDataverseVersion(dataverseInfoRepository)
+const getTotalDownloadCount = new GetTotalDownloadCount(dataverseInfoRepository)
 const getZipDownloadLimit = new GetZipDownloadLimit(dataverseInfoRepository)
 const getMaxEmbargoDurationInMonths = new GetMaxEmbargoDurationInMonths(dataverseInfoRepository)
 const getApplicationTermsOfUse = new GetApplicationTermsOfUse(dataverseInfoRepository)
@@ -23,6 +25,7 @@ const getDatasetPublishPopupCustomText = new GetDatasetPublishPopupCustomText(
 
 export {
   getDataverseVersion,
+  getTotalDownloadCount,
   getZipDownloadLimit,
   getMaxEmbargoDurationInMonths,
   getApplicationTermsOfUse,
