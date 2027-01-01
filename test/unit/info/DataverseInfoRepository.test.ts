@@ -54,6 +54,37 @@ describe('DataverseInfoRepository', () => {
     })
   })
 
+  describe('getTotalDownloadCount', () => {
+    test('requests installation metrics without a collection or credentials', async () => {
+      jest.spyOn(axios, 'get').mockResolvedValue({ data: { data: { count: 431 } } })
+
+      await expect(sut.getTotalDownloadCount()).resolves.toBe(431)
+      expect(axios.get).toHaveBeenCalledWith(
+        `${TestConstants.TEST_API_URL}/info/metrics/downloads`,
+        TestConstants.TEST_EXPECTED_UNAUTHENTICATED_REQUEST_CONFIG
+      )
+    })
+
+    test('passes the alias as parentAlias and preserves a zero count', async () => {
+      jest.spyOn(axios, 'get').mockResolvedValue({ data: { data: { count: 0 } } })
+
+      await expect(sut.getTotalDownloadCount('archive')).resolves.toBe(0)
+      expect(axios.get).toHaveBeenCalledWith(
+        `${TestConstants.TEST_API_URL}/info/metrics/downloads`,
+        {
+          ...TestConstants.TEST_EXPECTED_UNAUTHENTICATED_REQUEST_CONFIG,
+          params: { parentAlias: 'archive' }
+        }
+      )
+    })
+
+    test('reports a failed request as a read error', async () => {
+      jest.spyOn(axios, 'get').mockRejectedValue(TestConstants.TEST_ERROR_RESPONSE)
+
+      await expect(sut.getTotalDownloadCount('missing')).rejects.toBeInstanceOf(ReadError)
+    })
+  })
+
   describe('getZipDownloadLimit', () => {
     test('should return zip download limit on successful response', async () => {
       const testZipDownloadLimit = 100

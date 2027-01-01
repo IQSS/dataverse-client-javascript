@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { MetadataBlocksRepository } from '../../../src/metadataBlocks/infra/repositories/MetadataBlocksRepository'
 import { ReadError } from '../../../src/core/domain/repositories/ReadError'
 import {
@@ -58,10 +59,16 @@ describe('MetadataBlocksRepository', () => {
 
   describe('getAllMetadataBlocks', () => {
     test('should return all metadata blocks', async () => {
+      // The set of installed blocks changes as the Dataverse image evolves.
+      const response = await axios.get<{ data: { name: string }[] }>(
+        `${TestConstants.TEST_API_URL}/metadatablocks`
+      )
+      const installed = response.data.data.map((block) => block.name)
       const actual = await sut.getAllMetadataBlocks()
-      expect(actual.length).toBe(7)
-      expect(actual[0].name).toBe(citationMetadataBlockName)
-      expect(actual[0].metadataFields.title.name).toBe('title')
+
+      expect(actual.map((block) => block.name).sort()).toEqual(installed.sort())
+      const citation = actual.find((block) => block.name === citationMetadataBlockName)
+      expect(citation?.metadataFields.title.name).toBe('title')
     })
   })
 })
