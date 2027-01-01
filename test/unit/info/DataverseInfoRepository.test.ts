@@ -69,10 +69,13 @@ describe('DataverseInfoRepository', () => {
       jest.spyOn(axios, 'get').mockResolvedValue({ data: { data: { count: 0 } } })
 
       await expect(sut.getTotalDownloadCount('archive')).resolves.toBe(0)
-      expect(axios.get).toHaveBeenCalledWith(`${TestConstants.TEST_API_URL}/info/metrics/downloads`, {
-        ...TestConstants.TEST_EXPECTED_UNAUTHENTICATED_REQUEST_CONFIG,
-        params: { parentAlias: 'archive' }
-      })
+      expect(axios.get).toHaveBeenCalledWith(
+        `${TestConstants.TEST_API_URL}/info/metrics/downloads`,
+        {
+          ...TestConstants.TEST_EXPECTED_UNAUTHENTICATED_REQUEST_CONFIG,
+          params: { parentAlias: 'archive' }
+        }
+      )
     })
 
     test('reports a failed request as a read error', async () => {

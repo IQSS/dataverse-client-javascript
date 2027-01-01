@@ -1,9 +1,4 @@
-import {
-  ApiConfig,
-  createCollection,
-  getTotalDownloadCount,
-  publishCollection
-} from '../../../src'
+import { ApiConfig, createCollection, getTotalDownloadCount, publishCollection } from '../../../src'
 import { DataverseApiAuthMechanism } from '../../../src/core/infra/repositories/ApiConfig'
 import { TestConstants } from '../../testHelpers/TestConstants'
 import {
