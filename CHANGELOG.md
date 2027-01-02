@@ -10,6 +10,8 @@ This changelog follows the principles of [Keep a Changelog](https://keepachangel
 
 - Datasets: Added thumbnail candidate listing, authenticated image previews, file selection, custom image upload, and removal, supporting numeric and persistent identifiers. File candidates without generated previews remain identifiable by file ID.
 
+- Datasets: Support deeply nested metadata fields in the use cases `createDataset` and `updateDataset`.
+
 ### Changed
 
 ### Fixed
